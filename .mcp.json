@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "orca-finance": {
+      "command": "docker",
+      "args": ["compose", "--project-directory", "${CLAUDE_PROJECT_DIR:-.}", "run", "--rm", "-T", "mcp"]
+    },
+    "pluggy-docs": {
+      "type": "http",
+      "url": "https://mcp.pluggy.ai/mcp"
+    }
+  }
+}

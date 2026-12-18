@@ -1,0 +1,306 @@
+"use client";
+
+import { Plus, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  addContributionAction, archiveGoalAction, createGoalAction, createManualAccountAction, createRuleAction,
+  deleteBudgetAction, deleteGoalAction, deleteRuleAction, disconnectAction, quickBudgetAction,
+  reapplyRulesAction, setExpectedIncomeAction, toggleAccountHiddenAction, toggleRuleAction, upsertBudgetAction,
+  type ActionResult,
+} from "@/app/actions";
+import { Button, Field, inputClass } from "@/components/ui/primitives";
+import { formatBRL } from "@/core/money";
+import { Feedback } from "./feedback";
+import { useAction } from "./use-action";
+
+/** Generic form wrapper: runs a FormData server action, shows feedback, optionally resets. */
+function ActionForm({ action, children, submit, className }: { action: (fd: FormData) => Promise<ActionResult>; children: ReactNode; submit: string; className?: string }) {
+  const { pending, feedback, exec } = useAction();
+  return (
+    <form
+      className={className ?? "grid gap-3"}
+      action={(fd) => exec(() => action(fd))}
+      onSubmit={(e) => {
+        const form = e.currentTarget;
+        setTimeout(() => form.reset(), 0);
+      }}
+    >
+      {children}
+      <div className="flex items-center gap-3">
+        <Button type="submit" variant="primary" disabled={pending}>
+          <Plus size={16} aria-hidden /> {submit}
+        </Button>
+        <Feedback feedback={feedback} />
+      </div>
+    </form>
+  );
+}
+
+type Opt = { id: string; name: string };
+
+export function BudgetForm({ categories }: { categories: Opt[] }) {
+  return (
+    <ActionForm action={upsertBudgetAction} submit="Salvar orçamento">
+      <Field label="Categoria">
+        <select name="categoryId" className={inputClass} required>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Limite mensal (R$)">
+        <input name="amount" inputMode="decimal" placeholder="800,00" className={inputClass} required />
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="rollover" className="accent-[var(--brand)]" /> Acumular saldo entre meses (rollover)
+      </label>
+    </ActionForm>
+  );
+}
+
+export function QuickBudgetButton({ categoryId, amountCents }: { categoryId: string; amountCents: number }) {
+  const { pending, exec } = useAction();
+  return (
+    <Button disabled={pending} onClick={() => exec(() => quickBudgetAction(categoryId, amountCents))}>
+      <Plus size={14} aria-hidden /> {formatBRL(amountCents)}
+    </Button>
+  );
+}
+
+export function DeleteButton({ kind, id, label = "Remover" }: { kind: "budget" | "goal" | "rule" | "archiveGoal"; id: string; label?: string }) {
+  const { pending, exec } = useAction();
+  const fn = { budget: deleteBudgetAction, goal: deleteGoalAction, rule: deleteRuleAction, archiveGoal: archiveGoalAction }[kind];
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-critical-ink"
+      title={label}
+      onClick={() => {
+        if (kind === "archiveGoal" || confirm(`${label}?`)) exec(() => fn(id));
+      }}
+    >
+      <Trash2 size={16} aria-hidden />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+const GOAL_ICONS = [
+  ["target", "Objetivo"],
+  ["shield", "Reserva"],
+  ["plane", "Viagem"],
+  ["house", "Casa"],
+  ["car", "Carro"],
+  ["graduation-cap", "Estudos"],
+  ["laptop", "Tecnologia"],
+  ["gift", "Presente"],
+] as const;
+const GOAL_COLORS = ["#10b981", "#0ea5e9", "#f97316", "#a855f7", "#ec4899", "#f59e0b"];
+
+export function GoalForm({ accounts }: { accounts: Opt[] }) {
+  return (
+    <ActionForm action={createGoalAction} submit="Criar meta" className="grid gap-3 sm:grid-cols-2">
+      <Field label="Nome">
+        <input name="name" placeholder="Reserva de emergência" className={inputClass} required />
+      </Field>
+      <Field label="Valor alvo (R$)">
+        <input name="target" inputMode="decimal" placeholder="30.000,00" className={inputClass} required />
+      </Field>
+      <Field label="Data alvo (opcional)">
+        <input name="targetDate" type="date" className={inputClass} />
+      </Field>
+      <Field label="Já guardado (R$)" hint="Ignorado se vincular a uma conta">
+        <input name="initial" inputMode="decimal" placeholder="0,00" className={inputClass} />
+      </Field>
+      <Field label="Vincular a uma conta (opcional)" hint="O progresso passa a seguir o saldo da conta">
+        <select name="linkedAccountId" className={inputClass} defaultValue="">
+          <option value="">Aportes manuais</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Ícone">
+          <select name="icon" className={inputClass}>
+            {GOAL_ICONS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Cor">
+          <select name="color" className={inputClass}>
+            {GOAL_COLORS.map((c, i) => (
+              <option key={c} value={c}>
+                Cor {i + 1}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function ContributionForm({ goalId }: { goalId: string }) {
+  const { pending, feedback, exec } = useAction();
+  return (
+    <form className="flex flex-wrap items-center gap-2" action={(fd) => exec(() => addContributionAction(fd))}>
+      <input type="hidden" name="goalId" value={goalId} />
+      <input name="amount" inputMode="decimal" placeholder="Valor" aria-label="Valor do aporte" className={`${inputClass} w-28`} required />
+      <label className="flex items-center gap-1 text-xs text-ink-2">
+        <input type="checkbox" name="withdraw" className="accent-[var(--brand)]" /> retirada
+      </label>
+      <Button type="submit" disabled={pending}>
+        Registrar
+      </Button>
+      <Feedback feedback={feedback} />
+    </form>
+  );
+}
+
+export function RuleForm({ categories }: { categories: Opt[] }) {
+  return (
+    <ActionForm action={createRuleAction} submit="Criar regra" className="grid gap-3 sm:grid-cols-2">
+      <Field label="Nome">
+        <input name="name" placeholder="Uber é transporte" className={inputClass} />
+      </Field>
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <Field label="Tipo">
+          <select name="matchType" className={inputClass}>
+            <option value="contains">contém</option>
+            <option value="starts_with">começa com</option>
+            <option value="equals">igual a</option>
+            <option value="regex">regex</option>
+          </select>
+        </Field>
+        <Field label="Texto">
+          <input name="pattern" placeholder="uber" className={inputClass} required />
+        </Field>
+      </div>
+      <Field label="Direção">
+        <select name="direction" className={inputClass}>
+          <option value="any">Entradas e saídas</option>
+          <option value="out">Só saídas</option>
+          <option value="in">Só entradas</option>
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Valor mín. (R$)">
+          <input name="minAmount" inputMode="decimal" className={inputClass} />
+        </Field>
+        <Field label="Valor máx. (R$)">
+          <input name="maxAmount" inputMode="decimal" className={inputClass} />
+        </Field>
+      </div>
+      <Field label="Categorizar como">
+        <select name="setCategoryId" className={inputClass} defaultValue="">
+          <option value="">(não alterar)</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Renomear para">
+        <input name="setDescription" className={inputClass} />
+      </Field>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="setExcluded" className="accent-[var(--brand)]" /> Ocultar dos relatórios (ex.: transferência entre contas próprias)
+      </label>
+    </ActionForm>
+  );
+}
+
+export function RuleToggle({ id, enabled }: { id: string; enabled: boolean }) {
+  const { pending, exec } = useAction();
+  return (
+    <label className="inline-flex items-center gap-2 text-xs text-ink-2">
+      <input type="checkbox" checked={enabled} disabled={pending} onChange={(e) => exec(() => toggleRuleAction(id, e.target.checked))} className="accent-[var(--brand)]" />
+      {enabled ? "ativa" : "pausada"}
+    </label>
+  );
+}
+
+export function ReapplyRulesButton() {
+  const { pending, feedback, exec } = useAction();
+  return (
+    <div className="flex items-center gap-3">
+      <Feedback feedback={feedback} />
+      <Button disabled={pending} onClick={() => exec(reapplyRulesAction)}>
+        Reaplicar regras
+      </Button>
+    </div>
+  );
+}
+
+export function ManualAccountForm() {
+  return (
+    <ActionForm action={createManualAccountAction} submit="Adicionar conta" className="grid gap-3 sm:grid-cols-3">
+      <Field label="Nome">
+        <input name="name" placeholder="Carteira" className={inputClass} required />
+      </Field>
+      <Field label="Tipo">
+        <select name="type" className={inputClass}>
+          <option value="CASH">Dinheiro</option>
+          <option value="BANK">Conta bancária</option>
+          <option value="INVESTMENT">Investimento</option>
+          <option value="CREDIT">Cartão de crédito</option>
+        </select>
+      </Field>
+      <Field label="Saldo (R$)">
+        <input name="balance" inputMode="decimal" placeholder="0,00" className={inputClass} />
+      </Field>
+    </ActionForm>
+  );
+}
+
+export function AccountVisibilityToggle({ id, isHidden }: { id: string; isHidden: boolean }) {
+  const { pending, exec } = useAction();
+  return (
+    <Button variant="ghost" disabled={pending} onClick={() => exec(() => toggleAccountHiddenAction(id, !isHidden))}>
+      {isHidden ? "Mostrar" : "Ocultar"}
+    </Button>
+  );
+}
+
+export function DisconnectButton({ id }: { id: string }) {
+  const { pending, feedback, exec } = useAction();
+  return (
+    <div className="flex items-center gap-2">
+      <Feedback feedback={feedback} />
+      <Button
+        variant="danger"
+        disabled={pending}
+        onClick={() => {
+          if (confirm("Desconectar este banco? As transações importadas serão removidas deste computador.")) exec(() => disconnectAction(id));
+        }}
+      >
+        Desconectar
+      </Button>
+    </div>
+  );
+}
+
+export function ExpectedIncomeForm({ currentCents }: { currentCents: number }) {
+  const { pending, feedback, exec } = useAction();
+  return (
+    <form className="flex flex-wrap items-end gap-2" action={(fd) => exec(() => setExpectedIncomeAction(fd))}>
+      <Field label="Renda mensal esperada (R$)" hint="Vazio = média dos últimos 3 meses">
+        <input name="income" inputMode="decimal" defaultValue={currentCents ? (currentCents / 100).toFixed(2).replace(".", ",") : ""} className={`${inputClass} w-44`} />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        Salvar
+      </Button>
+      <Feedback feedback={feedback} />
+    </form>
+  );
+}

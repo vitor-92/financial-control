@@ -1,0 +1,65 @@
+# Orca Finanças — everything runs in Docker.
+#
+#   docker compose up -d --build                  → app em http://localhost:3000
+#   docker compose run --rm cli db:seed           → dados de demonstração
+#   docker compose run --rm cli sync              → sincroniza a Pluggy pela CLI
+#   docker compose --profile dev up dev           → dev server com hot reload (porta 3001)
+#   docker compose run --rm -T mcp                → servidor MCP (stdio) — usado pelo .mcp.json
+#
+# All services share the `finance-data` volume, so the app, the CLI and the
+# MCP agent tools always see the same SQLite database (WAL-safe: one kernel).
+
+x-env: &env
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_PATH: /app/data/finance.db
+    TZ: America/Sao_Paulo
+
+services:
+  app:
+    <<: *env
+    build: { context: ., target: runner }
+    image: orca-finance:latest
+    ports: ["${APP_PORT:-3000}:3000"]
+    volumes: [finance-data:/app/data]
+    restart: unless-stopped
+    read_only: true
+    # Next writes its runtime cache under .next/cache; keep it ephemeral so the image FS stays read-only.
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+
+  cli:
+    <<: *env
+    build: { context: ., target: tools }
+    image: orca-finance-tools:latest
+    profiles: [tools]
+    volumes: [finance-data:/app/data]
+
+  mcp:
+    <<: *env
+    build: { context: ., target: tools }
+    image: orca-finance-tools:latest
+    profiles: [tools]
+    entrypoint: ["node", "--import", "tsx", "mcp/finance-server.ts"]
+    command: []
+    stdin_open: true
+    volumes: [finance-data:/app/data]
+
+  dev:
+    <<: *env
+    build: { context: ., target: dev }
+    profiles: [dev]
+    ports: ["${DEV_PORT:-3001}:3000"]
+    environment:
+      DATABASE_PATH: /app/data/finance.db
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+      - finance-data:/app/data
+
+volumes:
+  finance-data:

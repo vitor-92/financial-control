@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm run test)",
+      "Bash(npm run check)",
+      "Bash(npm run build)",
+      "Bash(npm run db:status *)",
+      "Bash(npm run db:generate *)",
+      "Bash(npm run pluggy:check *)",
+      "Bash(npx vitest *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npx eslint *)",
+      "Bash(node .claude/skills/quality-gate/scripts/gate.mjs *)",
+      "Bash(docker compose ps *)",
+      "Bash(docker compose logs *)",
+      "Bash(docker compose build *)",
+      "Bash(docker compose run --rm cli db:status *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "mcp__orca-finance__get_financial_overview",
+      "mcp__orca-finance__query_transactions",
+      "mcp__orca-finance__spending_by_category",
+      "mcp__orca-finance__cashflow_history",
+      "mcp__orca-finance__get_budgets",
+      "mcp__orca-finance__get_goals",
+      "mcp__orca-finance__detect_recurring",
+      "mcp__orca-finance__list_categories",
+      "mcp__orca-finance__list_accounts",
+      "mcp__orca-finance__list_rules",
+      "mcp__pluggy-docs"
+    ],
+    "ask": [
+      "mcp__orca-finance__categorize_transactions",
+      "mcp__orca-finance__mark_reviewed",
+      "mcp__orca-finance__create_rule",
+      "mcp__orca-finance__set_budget",
+      "mcp__orca-finance__create_goal",
+      "mcp__orca-finance__add_goal_contribution",
+      "mcp__orca-finance__sync_bank_data",
+      "Bash(git push *)",
+      "Bash(git commit *)",
+      "Bash(docker compose down *)",
+      "Bash(docker volume *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Edit(./.env)",
+      "Read(./data/**)",
+      "Edit(./data/**)",
+      "Read(./drizzle/meta/**)",
+      "Bash(cat .env*)",
+      "Bash(printenv *)",
+      "Bash(sqlite3 *)"
+    ]
+  },
+  "enabledMcpjsonServers": ["orca-finance", "pluggy-docs"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-context.mjs\"", "timeout": 30 }]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/prompt-pii-guard.mjs\"", "timeout": 5 }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-secrets.mjs\"", "timeout": 5 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/post-edit-check.mjs\"", "timeout": 90, "statusMessage": "Checando dinheiro e lint…" }]
+      }
+    ]
+  }
+}

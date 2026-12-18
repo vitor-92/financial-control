@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# deps & builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# local data (bank data never leaves the machine)
+data/*.db
+data/*.db-*
+data/backups/
+
+# claude code: personal overrides stay local
+.claude/settings.local.json
+.claude/agent-memory-local/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
