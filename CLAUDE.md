@@ -47,6 +47,8 @@ Fluxo de dependência é **unidirecional**: `app|mcp|scripts → server → core
    Precedência de categoria: usuário > regra > Pluggy > padrão.
 4. **Segredos e dados bancários não saem da máquina.** Nunca leia `.env`, nunca imprima conteúdo de
    transações em logs, nunca envie dados do usuário para serviços externos além da própria Pluggy.
+   Única exceção: o assistente de categorização manda ao Claude só o texto digitado + catálogo de
+   categorias, nunca transações. → ADR-0007
 5. **Lógica de negócio mora em `src/core` com teste.** Actions, rotas e tools MCP são adaptadores finos.
 6. **UI e MCP compartilham os mesmos serviços** — nunca recalcule um número de forma diferente num deles.
 7. Textos de UI em **pt-BR**; código, nomes e comentários em inglês.

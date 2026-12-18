@@ -48,6 +48,15 @@ function haystacks(tx: RuleTarget): string[] {
   return [tx.description, tx.descriptionRaw, tx.merchantName].filter((s): s is string => Boolean(s));
 }
 
+/**
+ * A rule with no text pattern is allowed only when something else narrows it
+ * (direction, amount or account) — "todas as saídas de R$ 2.600" — so an empty
+ * rule can never swallow every transaction.
+ */
+export function hasNonTextCondition(rule: Pick<RuleSpec, "direction" | "minAmountCents" | "maxAmountCents" | "accountId">): boolean {
+  return rule.minAmountCents != null || rule.maxAmountCents != null || rule.accountId != null;
+}
+
 export function ruleMatches(rule: RuleSpec, tx: RuleTarget): boolean {
   if (!rule.enabled) return false;
   if (rule.accountId && rule.accountId !== tx.accountId) return false;
@@ -56,6 +65,8 @@ export function ruleMatches(rule: RuleSpec, tx: RuleTarget): boolean {
   const abs = Math.abs(tx.amountCents);
   if (rule.minAmountCents != null && abs < rule.minAmountCents) return false;
   if (rule.maxAmountCents != null && abs > rule.maxAmountCents) return false;
+
+  if (rule.pattern.trim() === "") return hasNonTextCondition(rule);
 
   const texts = haystacks(tx);
   if (rule.matchType === "regex") {

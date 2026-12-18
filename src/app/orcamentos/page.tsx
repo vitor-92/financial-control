@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EditableBudget } from "@/components/app/budget-editor";
 import { ConsolidatedNotice } from "@/components/app/consolidated-notice";
 import { BudgetForm, DeleteButton, QuickBudgetButton } from "@/components/app/forms";
 import { MonthPicker, resolveMonth } from "@/components/layout/month-picker";
@@ -18,7 +19,8 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   const month = resolveMonth((await searchParams).m);
   const views = listBudgets(db(), month);
   const suggestions = budgetSuggestions(db(), month);
-  const expenseCats = [...categoryIndex(db()).values()].filter((c) => c.kind === "expense");
+  const budgeted = new Set(views.map((v) => v.category.id));
+  const expenseCats = [...categoryIndex(db()).values()].filter((c) => c.kind === "expense" && !budgeted.has(c.id));
   const totalLimit = views.reduce((s, v) => s + v.status.availableCents, 0);
   const totalSpent = views.reduce((s, v) => s + v.spentCents, 0);
 
@@ -49,7 +51,13 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                   {views.map((v) => (
                     <li key={v.budget.id} className="flex items-center gap-4 px-5 py-4">
                       <IconChip name={v.category.icon} color={v.category.color} />
-                      <div className="min-w-0 flex-1">
+                      <EditableBudget
+                        categoryId={v.category.id}
+                        categoryName={v.category.name}
+                        amountCents={v.budget.amountCents}
+                        rollover={v.budget.rollover}
+                        actions={<DeleteButton kind="budget" id={v.category.id} label="Remover orçamento" />}
+                      >
                         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                           <span className="font-medium">{v.category.name}</span>
                           <StatusPill tone={budgetTone(v.status.health)} label={BUDGET_LABEL[v.status.health]} />
@@ -89,8 +97,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                             ) : null}
                           </span>
                         </div>
-                      </div>
-                      <DeleteButton kind="budget" id={v.category.id} label="Remover orçamento" />
+                      </EditableBudget>
                     </li>
                   ))}
                 </ul>

@@ -16,6 +16,12 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+  /**
+   * Optional: enables the natural-language categorization assistant. Only the typed
+   * instruction and the category catalog are sent to Anthropic — never transactions.
+   */
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_MODEL: z.string().min(1).default("claude-opus-5-5"),
   /** SQLite file. Relative paths resolve from the project root. */
   DATABASE_PATH: z.string().default("data/finance.db"),
 });
@@ -54,4 +60,8 @@ export function pluggyCredentials(): { clientId: string; clientSecret: string } 
 export function isPluggyConfigured(): boolean {
   const { PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET } = env();
   return Boolean(PLUGGY_CLIENT_ID && PLUGGY_CLIENT_SECRET);
+}
+
+export function isAssistantConfigured(): boolean {
+  return Boolean(env().ANTHROPIC_API_KEY);
 }

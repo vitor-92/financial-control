@@ -5,10 +5,14 @@ import { cookies } from "next/headers";
 import { parseScope, scopeKey } from "@/core/scope";
 import { parseBRL } from "@/core/money";
 import { db } from "@/db/client";
-import { isPluggyConfigured } from "@/lib/env";
+import { isAssistantConfigured, isPluggyConfigured } from "@/lib/env";
 import { pluggy } from "@/integrations/pluggy/client";
 import { createManualAccount, removeConnection, renameConnection, updateAccount } from "@/server/accounts";
 import { deleteBudget, upsertBudget } from "@/server/budgets";
+import { createCategory, deleteCategory, updateCategory } from "@/server/categories";
+import { applyCommand, interpretCategorization, type CategorizationPlan } from "@/server/categorization-assistant";
+import { claudeInterpreter } from "@/integrations/anthropic/categorization-interpreter";
+import { CATEGORY_GROUPS, type CategoryGroup } from "@/db/schema";
 import { reapplyRules } from "@/server/categorize";
 import { addContribution, createGoal, deleteGoal, updateGoal } from "@/server/goals";
 import { createRule, deleteRule, setRuleEnabled } from "@/server/rules";
@@ -132,6 +136,40 @@ export async function deleteRuleAction(id: string): Promise<ActionResult> {
 
 export async function reapplyRulesAction(): Promise<ActionResult> {
   return run(() => `${reapplyRules(db())} transações recategorizadas`);
+}
+
+// --- Categorization assistant & categories -----------------------------------
+export async function interpretCategorizationAction(instruction: string): Promise<{ ok: true; plan: CategorizationPlan } | { ok: false; error: string }> {
+  if (!isAssistantConfigured()) return { ok: false, error: "Assistente desativado: defina ANTHROPIC_API_KEY no .env e reinicie o app." };
+  try {
+    return await interpretCategorization(db(), instruction, claudeInterpreter());
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Erro inesperado" };
+  }
+}
+
+export async function applyCategorizationAction(command: unknown): Promise<ActionResult> {
+  return run(() => {
+    const r = applyCommand(db(), command);
+    return `${r.changed} transações → ${r.categoryName}${r.ruleCreated ? " · regra criada para as próximas" : ""}`;
+  });
+}
+
+const asGroup = (v: string | null): CategoryGroup => (CATEGORY_GROUPS as readonly string[]).includes(v ?? "") ? (v as CategoryGroup) : "estilo";
+
+export async function createCategoryAction(fd: FormData): Promise<ActionResult> {
+  return run(() => {
+    const r = createCategory(db(), { name: str(fd, "name") ?? "", group: asGroup(str(fd, "group")), color: str(fd, "color") ?? undefined });
+    return r.created ? "Categoria criada" : "Já existia uma categoria com esse nome";
+  });
+}
+
+export async function updateCategoryAction(id: string, patch: { name?: string; group?: string; color?: string }): Promise<ActionResult> {
+  return run(() => void updateCategory(db(), id, { name: patch.name, color: patch.color, group: patch.group ? asGroup(patch.group) : undefined }));
+}
+
+export async function deleteCategoryAction(id: string): Promise<ActionResult> {
+  return run(() => void deleteCategory(db(), id));
 }
 
 // --- Budgets ----------------------------------------------------------------

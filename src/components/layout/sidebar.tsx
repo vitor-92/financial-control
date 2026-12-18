@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Building2, CalendarClock, ChartColumn, Calculator, LayoutDashboard, PiggyBank, Target, Wand2 } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarClock, ChartColumn, Calculator, LayoutDashboard, PiggyBank, Tags, Target, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/recorrentes", label: "Recorrentes", Icon: CalendarClock },
   { href: "/relatorios", label: "Relatórios", Icon: ChartColumn },
   { href: "/contas", label: "Contas", Icon: Building2 },
+  { href: "/categorias", label: "Categorias", Icon: Tags },
   { href: "/regras", label: "Regras", Icon: Wand2 },
 ];
 

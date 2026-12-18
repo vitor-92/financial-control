@@ -1,7 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Check, Plus, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import {
   addContributionAction, archiveGoalAction, createGoalAction, createManualAccountAction, createRuleAction,
   deleteBudgetAction, deleteGoalAction, deleteRuleAction, disconnectAction, quickBudgetAction,
@@ -39,6 +39,9 @@ function ActionForm({ action, children, submit, className }: { action: (fd: Form
 type Opt = { id: string; name: string };
 
 export function BudgetForm({ categories }: { categories: Opt[] }) {
+  if (categories.length === 0) {
+    return <p className="text-sm text-ink-2">Todas as categorias de despesa já têm orçamento. Use o lápis ao lado de cada uma para ajustar o limite.</p>;
+  }
   return (
     <ActionForm action={upsertBudgetAction} submit="Salvar orçamento">
       <Field label="Categoria">
@@ -60,10 +63,19 @@ export function BudgetForm({ categories }: { categories: Opt[] }) {
   );
 }
 
+/** One-click budget from a suggestion; stays disabled as "Adicionado" until the list refreshes. */
 export function QuickBudgetButton({ categoryId, amountCents }: { categoryId: string; amountCents: number }) {
   const { pending, exec } = useAction();
+  const [added, setAdded] = useState(false);
+  if (added) {
+    return (
+      <Button disabled aria-label="Orçamento adicionado">
+        <Check size={14} aria-hidden /> Adicionado
+      </Button>
+    );
+  }
   return (
-    <Button disabled={pending} onClick={() => exec(() => quickBudgetAction(categoryId, amountCents))}>
+    <Button disabled={pending} onClick={() => exec(() => quickBudgetAction(categoryId, amountCents), { onSuccess: () => setAdded(true) })}>
       <Plus size={14} aria-hidden /> {formatBRL(amountCents)}
     </Button>
   );

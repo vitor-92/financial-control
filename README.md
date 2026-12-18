@@ -14,6 +14,10 @@ Gerenciador de finanças pessoais **local-first** conectado ao **Open Finance Br
   transações, relatórios e recorrentes por instituição ou conta; orçamentos e metas seguem consolidados.
 - **Experiência dos apps mais bem avaliados** (Monarch, Copilot, YNAB, Mobills): caixa de revisão, regras de
   categorização, orçamento com rollover e ritmo, metas com projeção, recorrências, "seguro para gastar".
+- **Categorizar com IA**: escreva "todas as saídas de R$ 2.600 são financiamento" — o app mostra quais
+  transações mudam, aplica após sua confirmação e cria a regra para as próximas. Só o texto digitado e a
+  lista de categorias vão para o Claude; nenhuma transação sai da máquina ([ADR-0007](docs/adr/0007-llm-categorization-assistant.md)).
+- **Categorias suas**: crie, renomeie, recolora e mude o grupo (50/30/20) em **Categorias**.
 - **Sync incremental e idempotente** (API v2 com cursor): nunca sobrescreve suas categorias, notas e exclusões.
 - **Copiloto financeiro**: servidor MCP com 17 tools (com escopo por conta) e um prompt de revisão mensal —
   pergunte ao Claude "onde estou gastando mais que o normal no cartão?" ou rode `/financial-review`.
@@ -82,25 +86,26 @@ Experimente: `/financial-review 2026-11`, `/budget-planner juntar 20 mil até de
 | Só aparecem instituições "Pluggy Bank" | plano de teste: use MeuPluggy para bancos reais |
 | App fora do ar e `docker` sem resposta | Docker Desktop/WSL caiu (ex.: atualização do WSL). Reabra o Docker Desktop; se `wsl --version` falhar, rode `wsl --update` como administrador |
 | Conexão com "Erro de login" | consentimento expirou — **Reconectar** no cartão da instituição |
+| "Categorizar com IA" desativado | defina `ANTHROPIC_API_KEY` no arquivo de ambiente e recrie o app: `docker compose up -d app` |
 
 ## Arquitetura
 
 ```
 src/core          domínio puro e testado (centavos, datas, regras, orçamentos, metas, recorrência, 50/30/20, escopo)
 src/server        serviços (recebem db por parâmetro) — usados pela UI, pela CLI e pelo MCP
-src/integrations  Pluggy: SDK + mappers puros (transações, catálogo de instituições, identidade do banco)
+src/integrations  Pluggy (SDK + mappers puros) e Anthropic (interpretador do assistente de categorização)
 src/app           Next.js 16 (App Router, Server Components, server actions)
 mcp/              servidor MCP (fábrica testável + entrypoint stdio)
 .claude/          agentes, skills, regras, hooks, output style
 ```
 
 Detalhes: [docs/architecture.md](docs/architecture.md) · Produto e benchmark: [docs/product.md](docs/product.md) ·
-Decisões (ADR 0001–0006): [docs/adr/](docs/adr/).
+Decisões (ADR 0001–0007): [docs/adr/](docs/adr/).
 
 ## Qualidade
 
 ```bash
-npm run check                                                # typecheck + lint + 143 testes
+npm run check                                                # typecheck + lint + 174 testes
 node .claude/skills/quality-gate/scripts/gate.mjs --docker   # + secret-scan + build + imagem
 ```
 

@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { hasNonTextCondition } from "@/core/rules";
 import { RULE_MATCH_TYPES, rules, categories } from "@/db/schema";
 import type { DB } from "@/db/client";
 import { reapplyRules } from "./categorize";
@@ -8,7 +9,7 @@ import { newId, nowIso } from "./ids";
 export const ruleInputSchema = z
   .object({
     name: z.string().min(1).max(80),
-    pattern: z.string().min(1).max(200),
+    pattern: z.string().trim().max(200),
     matchType: z.enum(RULE_MATCH_TYPES).default("contains"),
     direction: z.enum(["any", "in", "out"]).default("any"),
     minAmountCents: z.number().int().min(0).nullable().default(null),
@@ -20,6 +21,7 @@ export const ruleInputSchema = z
     priority: z.number().int().default(100),
   })
   .refine((r) => r.setCategoryId || r.setDescription || r.setExcluded != null, "A regra precisa ter ao menos uma ação.")
+  .refine((r) => r.pattern !== "" || hasNonTextCondition(r), "Informe um texto ou uma faixa de valor para a regra.")
   .refine((r) => r.matchType !== "regex" || isValidRegex(r.pattern), "Expressão regular inválida.");
 
 function isValidRegex(p: string) {

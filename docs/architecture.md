@@ -46,4 +46,4 @@ Fora do Docker, o banco padrão é `./data/finance.db` (`DATABASE_PATH`).
 ## Decisões
 Ver `docs/adr/`. Principais: SQLite local-first (0001), dinheiro em centavos (0002), sync por cursor v2
 idempotente (0003), MCP sobre a camada de serviços (0004), sistema de agentes (0005),
-várias instituições e escopo de visualização (0006).
+várias instituições e escopo de visualização (0006), assistente de categorização com LLM (0007).

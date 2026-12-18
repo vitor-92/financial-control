@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CategorizationAssistant } from "@/components/app/categorization-assistant";
 import { TransactionsTable } from "@/components/app/transactions-table";
 import { MonthPicker, resolveMonth } from "@/components/layout/month-picker";
 import { Money } from "@/components/ui/money";
 import { Button, EmptyState, inputClass, PageHeader } from "@/components/ui/primitives";
 import { intersectAccounts } from "@/core/scope";
 import { db } from "@/db/client";
+import { isAssistantConfigured } from "@/lib/env";
+import { cn } from "@/lib/cn";
 import { categoryIndex } from "@/server/insights";
 import { scopeTree } from "@/server/scope";
 import { listTransactions } from "@/server/transactions";
@@ -65,10 +68,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         actions={!reviewOnly ? <MonthPicker month={month} basePath="/transacoes" /> : <Link href="/transacoes" className="text-sm text-brand">Ver todas</Link>}
       />
 
-      <form className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]" role="search">
+      {!reviewOnly ? <CategorizationAssistant enabled={isAssistantConfigured()} /> : null}
+
+      <form className="mb-4 flex flex-wrap gap-2" role="search">
         {!reviewOnly ? <input type="hidden" name="m" value={month} /> : <input type="hidden" name="revisar" value="1" />}
-        <input name="q" defaultValue={search} placeholder="Buscar descrição, estabelecimento ou nota…" className={inputClass} aria-label="Buscar" />
-        <select name="categoria" defaultValue={categoryId ?? ""} className={inputClass} aria-label="Categoria">
+        <input name="q" defaultValue={search} placeholder="Buscar descrição, estabelecimento ou nota…" className={cn(inputClass, "min-w-[14rem] flex-[2_1_16rem]")} aria-label="Buscar" type="search" />
+        <select name="categoria" defaultValue={categoryId ?? ""} className={cn(inputClass, "w-auto max-w-[14rem] flex-[1_1_10rem]")} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           <option value="sem-categoria">Sem categoria</option>
           {categories.map((c) => (
@@ -78,7 +83,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           ))}
         </select>
         {scopeAccountCount > 1 ? (
-          <select name="conta" defaultValue={accountId ?? ""} className={inputClass} aria-label="Conta">
+          <select name="conta" defaultValue={accountId ?? ""} className={cn(inputClass, "w-auto max-w-[16rem] flex-[1_1_10rem]")} aria-label="Conta">
             <option value="">{scope.kind === "all" ? "Todas as contas" : `Todas de ${scope.label}`}</option>
             {groups.map((g) => (
               <optgroup key={g.label} label={g.label}>
@@ -92,7 +97,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
             ))}
           </select>
         ) : null}
-        <select name="tipo" defaultValue={direction ?? ""} className={inputClass} aria-label="Tipo">
+        <select name="tipo" defaultValue={direction ?? ""} className={cn(inputClass, "w-auto flex-[0_1_10rem]")} aria-label="Tipo">
           <option value="">Entradas e saídas</option>
           <option value="out">Só saídas</option>
           <option value="in">Só entradas</option>

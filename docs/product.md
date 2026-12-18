@@ -26,6 +26,9 @@ Um gestor financeiro pessoal **local-first** para o Brasil: os dados chegam sozi
   ocultar conta dos relatórios, resumo "por conta" com entradas/saídas do mês.
 - **Sync incremental e idempotente** (botão, CLI, MCP) com janela de sobreposição para pendentes.
 - **Categorização em camadas**: regra do usuário > categoria da Pluggy mapeada > padrão; incertas vão para revisão.
+- **Categorizar com IA**: pedido em português → prévia das transações afetadas → confirmação → aplica e cria
+  regra para as próximas. O modelo vê só o texto e o catálogo de categorias. → ADR-0007
+- **Categorias**: renomear, recolorir, mudar de grupo (padrão: dentro do mesmo tipo) e criar categorias próprias.
 - **Transações**: busca, filtros (categoria, conta agrupada por banco, entradas/saídas), recategorização inline, ocultar dos relatórios, criar regra a partir da linha.
 - **Orçamentos**: limite mensal, rollover, status (no ritmo / atenção / estourado) com projeção de fim de mês
   e valor diário disponível; sugestões pela mediana dos últimos 3 meses.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapPluggyCategory, SYSTEM_CATEGORIES } from "./categories";
+import { kindForGroup, mapPluggyCategory, slugify, SYSTEM_CATEGORIES, uniqueCategoryId } from "./categories";
 
 describe("mapPluggyCategory", () => {
   it.each([
@@ -31,5 +31,27 @@ describe("mapPluggyCategory", () => {
     for (const id of ["01000000", "02010000", "03060000", "06020000", "07040001", "08090000", "12000000", "13000000", "14020000", "15000000", "16000000", "18000000", "19050001", "21000000", "99999999"]) {
       expect(ids.has(mapPluggyCategory(id, -1).categoryId)).toBe(true);
     }
+  });
+});
+
+describe("custom category helpers", () => {
+  it("derives kind from group", () => {
+    expect(kindForGroup("renda")).toBe("income");
+    expect(kindForGroup("transferencia")).toBe("transfer");
+    expect(kindForGroup("essencial")).toBe("expense");
+    expect(kindForGroup("estilo")).toBe("expense");
+    expect(kindForGroup("financeiro")).toBe("expense");
+  });
+  it("slugifies pt-BR names", () => {
+    expect(slugify("Financiamento do Carro")).toBe("financiamento-do-carro");
+    expect(slugify("  Educação & Cursos!! ")).toBe("educacao-cursos");
+    expect(slugify("💸")).toBe("");
+  });
+  it("picks a free id, never colliding with system ids", () => {
+    const taken = new Set(SYSTEM_CATEGORIES.map((c) => c.id));
+    expect(uniqueCategoryId("Mercado", taken)).toBe("mercado-2");
+    expect(uniqueCategoryId("Mercado", new Set([...taken, "mercado-2"]))).toBe("mercado-3");
+    expect(uniqueCategoryId("Financiamento", taken)).toBe("financiamento");
+    expect(uniqueCategoryId("💸", taken)).toBe("categoria");
   });
 });

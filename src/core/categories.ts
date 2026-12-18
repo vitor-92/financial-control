@@ -49,6 +49,31 @@ export const SYSTEM_CATEGORIES: readonly CategoryDef[] = [
   { id: "pagamento-fatura", name: "Pagamento de fatura", kind: "transfer", group: "transferencia", icon: "credit-card", color: "#a8a29e" },
 ] as const;
 
+/** A category's kind follows its group: renda → income, transferência → transfer, the rest are expenses. */
+export function kindForGroup(group: CategoryGroup): CategoryKind {
+  if (group === "renda") return "income";
+  if (group === "transferencia") return "transfer";
+  return "expense";
+}
+
+/** URL/id-safe slug from a display name ("Financiamento do carro" → "financiamento-do-carro"). */
+export function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+/** First free id for a new category: "academia", then "academia-2", "academia-3"… */
+export function uniqueCategoryId(name: string, taken: ReadonlySet<string>): string {
+  const base = slugify(name) || "categoria";
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;
+}
+
 export const GROUP_LABELS: Record<CategoryGroup, string> = {
   renda: "Renda",
   essencial: "Essenciais",

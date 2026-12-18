@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyRules, ruleMatches, suggestPattern, type RuleSpec } from "./rules";
+import { applyRules, hasNonTextCondition, ruleMatches, suggestPattern, type RuleSpec } from "./rules";
 
 const base: RuleSpec = {
   id: "r1",
@@ -57,5 +57,23 @@ describe("suggestPattern", () => {
   it("extracts the merchant from noisy bank descriptions", () => {
     expect(suggestPattern({ description: "PAG*IFOOD 23/11 SAO PAULO" })).toBe("ifood");
     expect(suggestPattern({ description: "NETFLIX.COM", merchantName: "Netflix" })).toBe("netflix");
+  });
+});
+
+describe("rules without a text pattern", () => {
+  it("match by amount alone (e.g. every R$ 2.600 debit)", () => {
+    const rule = { ...base, pattern: "", direction: "out" as const, minAmountCents: 260000, maxAmountCents: 260000 };
+    expect(ruleMatches(rule, { description: "Pix enviado|Banco X", amountCents: -260000, accountId: "a" })).toBe(true);
+    expect(ruleMatches(rule, { description: "Pix enviado|Banco X", amountCents: -260001, accountId: "a" })).toBe(false);
+    expect(ruleMatches(rule, { description: "Recebido", amountCents: 260000, accountId: "a" })).toBe(false);
+  });
+  it("never match everything when nothing narrows them", () => {
+    expect(ruleMatches({ ...base, pattern: "" }, tx)).toBe(false);
+    expect(ruleMatches({ ...base, pattern: "  ", direction: "out" }, tx)).toBe(false);
+  });
+  it("hasNonTextCondition ignores direction alone", () => {
+    expect(hasNonTextCondition({ direction: "out", minAmountCents: null, maxAmountCents: null, accountId: null })).toBe(false);
+    expect(hasNonTextCondition({ direction: "any", minAmountCents: 0, maxAmountCents: null, accountId: null })).toBe(true);
+    expect(hasNonTextCondition({ direction: "any", minAmountCents: null, maxAmountCents: null, accountId: "acc" })).toBe(true);
   });
 });
