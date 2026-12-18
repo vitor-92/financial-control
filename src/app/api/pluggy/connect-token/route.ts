@@ -11,10 +11,13 @@ export async function POST(req: Request) {
   if (!isPluggyConfigured()) {
     return NextResponse.json({ error: "Pluggy não configurado (.env)" }, { status: 503 });
   }
-  const body = (await req.json().catch(() => ({}))) as { itemId?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { itemId?: unknown; aggregator?: unknown };
   const itemId = typeof body.itemId === "string" ? body.itemId : undefined;
+  // Aggregators (MeuPluggy) need ONE item per underlying bank, all with the same login —
+  // duplicate detection would reject the second bank, so it is only enforced for direct banks.
+  const avoidDuplicates = body.aggregator !== true;
   try {
-    const { accessToken } = await pluggy().createConnectToken(itemId, { clientUserId: "local-user", avoidDuplicates: true });
+    const { accessToken } = await pluggy().createConnectToken(itemId, { clientUserId: "local-user", avoidDuplicates });
     return NextResponse.json({ accessToken });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Falha ao gerar token" }, { status: 502 });

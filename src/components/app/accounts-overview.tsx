@@ -1,5 +1,6 @@
 import { Money } from "@/components/ui/money";
 import { scopeKey } from "@/core/scope";
+import { connectionBrand } from "@/integrations/pluggy/institutions";
 import { cn } from "@/lib/cn";
 import type { AccountBreakdownRow } from "@/server/insights";
 import { accountLabel } from "@/server/scope";
@@ -14,11 +15,12 @@ export function groupByInstitution(rows: AccountBreakdownRow[]): Group[] {
   const groups = new Map<string, Group>();
   for (const r of rows) {
     const key = r.connection ? scopeKey({ kind: "connection", id: r.connection.id }) : "manual";
+    const brand = r.connection ? connectionBrand(r.connection) : null;
     const g = groups.get(key) ?? {
       key,
-      name: r.connection?.connectorName ?? "Contas manuais",
-      imageUrl: r.connection?.connectorImageUrl ?? null,
-      color: r.connection?.primaryColor ?? null,
+      name: brand?.label ?? "Contas manuais",
+      imageUrl: brand?.imageUrl ?? null,
+      color: brand?.color ?? null,
       manual: !r.connection,
       rows: [],
     };

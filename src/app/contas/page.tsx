@@ -1,7 +1,7 @@
 import { Eye } from "lucide-react";
 import type { Metadata } from "next";
 import { AccountNameEditor } from "@/components/app/account-name-editor";
-import { BankPicker, ReconnectButton } from "@/components/app/connect-bank-button";
+import { AddViaAggregatorButton, BankPicker, ReconnectButton } from "@/components/app/connect-bank-button";
 import { AccountVisibilityToggle, DisconnectButton, ManualAccountForm } from "@/components/app/forms";
 import { InstitutionLogo } from "@/components/app/institution-logo";
 import { ScopeButton } from "@/components/app/scope-button";
@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/ui/status";
 import { scopeKey } from "@/core/scope";
 import { db } from "@/db/client";
 import type { Account } from "@/db/schema";
+import { connectionBrand, isAggregatorConnector } from "@/integrations/pluggy/institutions";
 import { env, isPluggyConfigured } from "@/lib/env";
 import { listAccounts, listConnections, netWorth, recentSyncRuns } from "@/server/accounts";
 import { accountLabel } from "@/server/scope";
@@ -48,6 +49,8 @@ export default async function AccountsPage() {
   const nw = netWorth(db());
   const runs = recentSyncRuns(db(), 5);
   const scope = await currentScope();
+  // One MeuPluggy item per bank: offer a direct "add another bank" when the aggregator is in use.
+  const aggregator = connections.find((c) => isAggregatorConnector(c.connectorName));
 
   return (
     <>
@@ -89,14 +92,17 @@ export default async function AccountsPage() {
           const broken = BROKEN.includes(c.status);
           const rows = accounts.filter((a) => a.account.connectionId === c.id);
           const key = scopeKey({ kind: "connection", id: c.id });
+          const brand = connectionBrand(c);
           return (
             <Card key={c.id} aria-labelledby={`conn-${c.id}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <InstitutionLogo name={c.connectorName} imageUrl={c.connectorImageUrl} color={c.primaryColor} size={40} />
+                  <InstitutionLogo name={brand.label} imageUrl={brand.imageUrl} color={brand.color} size={40} />
                   <div>
                     <h2 id={`conn-${c.id}`} className="flex flex-wrap items-center gap-2 font-semibold">
-                      {c.connectorName} {c.isSandbox ? <Badge>teste</Badge> : null}
+                      <AccountNameEditor kind="connection" id={c.id} name={brand.label} originalName={c.connectorName} className="font-semibold" />
+                      {brand.via ? <Badge>via {brand.via}</Badge> : null}
+                      {c.isSandbox ? <Badge>teste</Badge> : null}
                       {scope.key === key ? <Badge className="bg-brand/10 text-brand">visualizando</Badge> : null}
                     </h2>
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
@@ -118,11 +124,11 @@ export default async function AccountsPage() {
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
                 {rows.length && scope.key !== key ? (
                   <ScopeButton scopeKey={key} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-brand hover:bg-surface-2">
-                    <Eye size={15} aria-hidden /> Ver só {c.connectorName}
+                    <Eye size={15} aria-hidden /> Ver só {brand.label}
                   </ScopeButton>
                 ) : null}
                 {configured && !broken ? <SyncButton connectionId={c.id} /> : null}
-                {configured ? <ReconnectButton includeSandbox={includeSandbox} itemId={c.id} name={c.connectorName} label={broken ? "Reconectar" : "Revisar consentimento"} /> : null}
+                {configured ? <ReconnectButton includeSandbox={includeSandbox} itemId={c.id} name={brand.label} label={broken ? "Reconectar" : "Revisar consentimento"} /> : null}
                 <DisconnectButton id={c.id} />
               </div>
             </Card>
@@ -150,7 +156,19 @@ export default async function AccountsPage() {
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-8 text-center">
             <p className="font-medium">{connections.length ? "Tem conta em outro banco, cartão ou corretora?" : "Conecte sua primeira instituição"}</p>
             <p className="max-w-md text-sm text-ink-2">Cada instituição conectada entra aqui separada. Na barra lateral, em “Visualizando”, você escolhe ver tudo junto, uma instituição ou uma única conta.</p>
-            <BankPicker includeSandbox={includeSandbox} label={connections.length ? "Adicionar outra instituição" : "Conectar instituição"} variant={connections.length ? "secondary" : "primary"} />
+            {aggregator ? (
+              <p className="max-w-md text-sm text-ink-2">
+                Banco que você já tem no <strong>Meu Pluggy</strong> (Inter, C6…)? Use “Adicionar outro banco do {aggregator.connectorName}”: a Pluggy pede uma autorização por banco. Se o banco ainda não está lá, conecte-o primeiro em{" "}
+                <a href="https://meu.pluggy.ai" target="_blank" rel="noreferrer" className="text-brand hover:underline">
+                  meu.pluggy.ai
+                </a>
+                .
+              </p>
+            ) : null}
+            <div className="flex flex-wrap justify-center gap-2">
+              {aggregator ? <AddViaAggregatorButton includeSandbox={includeSandbox} connectorId={aggregator.connectorId} connectorName={aggregator.connectorName} /> : null}
+              <BankPicker includeSandbox={includeSandbox} label={connections.length ? "Adicionar outra instituição" : "Conectar instituição"} variant={connections.length ? "secondary" : "primary"} />
+            </div>
           </div>
         ) : null}
 

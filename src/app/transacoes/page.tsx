@@ -45,7 +45,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const tree = scopeTree(db());
   const inScope = (id: string) => scope.accountIds === null || scope.accountIds.includes(id);
   const groups = [
-    ...tree.institutions.map((i) => ({ label: i.connection.connectorName, accounts: i.accounts.filter((a) => inScope(a.id)) })),
+    ...tree.institutions.map((i) => ({ label: i.brand.label, accounts: i.accounts.filter((a) => inScope(a.id)) })),
     { label: "Contas manuais", accounts: tree.manual.filter((a) => inScope(a.id)) },
   ].filter((g) => g.accounts.length);
   const scopeAccountCount = groups.reduce((s, g) => s + g.accounts.length, 0);

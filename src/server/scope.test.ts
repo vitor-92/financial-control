@@ -78,7 +78,7 @@ describe("resolveScope", () => {
 describe("scopeTree", () => {
   it("groups accounts by institution and keeps manual ones apart", () => {
     const tree = scopeTree(db);
-    expect(tree.institutions.map((i) => [i.connection.connectorName, i.accounts.length])).toEqual([
+    expect(tree.institutions.map((i) => [i.brand.label, i.accounts.length])).toEqual([
       ["Itaú", 1],
       ["Nubank", 2],
     ]);

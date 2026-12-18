@@ -1,4 +1,4 @@
-# Orca Finanças — everything runs in Docker.
+# Finanças — everything runs in Docker.
 #
 #   docker compose up -d --build                  → app em http://localhost:3000
 #   docker compose run --rm cli db:seed           → dados de demonstração

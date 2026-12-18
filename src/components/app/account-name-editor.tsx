@@ -2,7 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import { useState } from "react";
-import { renameAccountAction } from "@/app/actions";
+import { renameAccountAction, renameConnectionAction } from "@/app/actions";
 import { inputClass } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { useAction } from "./use-action";
@@ -12,14 +12,15 @@ import { useAction } from "./use-action";
  * ("Nubank PF", "Itaú salário") shows up everywhere: switcher, tables, filters, MCP.
  * Empty name restores the bank's original name.
  */
-export function AccountNameEditor({ id, name, originalName }: { id: string; name: string; originalName: string }) {
+export function AccountNameEditor({ id, name, originalName, kind = "account", className }: { id: string; name: string; originalName: string; kind?: "account" | "connection"; className?: string }) {
+  const save = kind === "connection" ? renameConnectionAction : renameAccountAction;
   const [editing, setEditing] = useState(false);
   const { pending, exec } = useAction();
 
   if (!editing) {
     return (
       <span className="group inline-flex items-center gap-1.5">
-        <span className="font-medium">{name}</span>
+        <span className={cn("font-medium", className)}>{name}</span>
         <button type="button" onClick={() => setEditing(true)} className="rounded p-0.5 text-ink-3 hover:text-ink" aria-label={`Renomear ${name}`}>
           <Pencil size={13} />
         </button>
@@ -33,14 +34,14 @@ export function AccountNameEditor({ id, name, originalName }: { id: string; name
       onSubmit={(e) => {
         e.preventDefault();
         const value = String(new FormData(e.currentTarget).get("name") ?? "");
-        exec(() => renameAccountAction(id, value), { onSuccess: () => setEditing(false) });
+        exec(() => save(id, value), { onSuccess: () => setEditing(false) });
       }}
     >
       <input
         name="name"
         defaultValue={name === originalName ? "" : name}
         placeholder={originalName}
-        aria-label="Apelido da conta"
+        aria-label={kind === "connection" ? "Nome da instituição" : "Apelido da conta"}
         className={cn(inputClass, "h-8 w-48")}
         autoFocus
         maxLength={80}

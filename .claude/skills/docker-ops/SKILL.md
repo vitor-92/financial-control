@@ -1,6 +1,6 @@
 ---
 name: docker-ops
-description: Operação do ambiente Docker do Orca - subir, ver logs, rodar CLI/seed/sync no container, dev com hot reload, backup e restauração do volume de dados, e diagnóstico de containers. Use para qualquer tarefa de execução/infra local.
+description: Operação do ambiente Docker do app Finanças - subir, ver logs, rodar CLI/seed/sync no container, dev com hot reload, backup e restauração do volume de dados, e diagnóstico de containers. Use para qualquer tarefa de execução/infra local.
 allowed-tools: Bash(docker compose ps*) Bash(docker compose logs *) Bash(docker compose build *) Bash(docker compose up *) Bash(docker compose run --rm cli *) Bash(docker volume ls*)
 ---
 # Operação Docker

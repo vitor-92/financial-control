@@ -30,7 +30,8 @@ function useConnectFlow(includeSandbox: boolean) {
   async function start(t: WidgetTarget) {
     setTarget(t);
     setStatus({ busy: true, text: "Abrindo conexão segura…" });
-    const res = await fetch("/api/pluggy/connect-token", { method: "POST", body: JSON.stringify({ itemId: t.kind === "update" ? t.itemId : undefined }) });
+    const aggregator = t.kind === "new" && t.bank ? isMeuPluggy(t.bank) : false;
+    const res = await fetch("/api/pluggy/connect-token", { method: "POST", body: JSON.stringify({ itemId: t.kind === "update" ? t.itemId : undefined, aggregator }) });
     const json = (await res.json().catch(() => ({}))) as { accessToken?: string; error?: string };
     if (!res.ok || !json.accessToken) {
       setStatus({ busy: false, text: json.error ?? "Não foi possível abrir a conexão" });
@@ -85,6 +86,24 @@ export function ReconnectButton({ includeSandbox, itemId, name, label }: { inclu
       <StatusText status={status} />
       <Button variant="secondary" onClick={() => start({ kind: "update", itemId, name })} disabled={status?.busy}>
         <RefreshCw size={15} aria-hidden /> {label}
+      </Button>
+      {widget}
+    </span>
+  );
+}
+
+/**
+ * Shortcut for aggregators: opens the widget straight on MeuPluggy to authorize ONE more bank
+ * (Pluggy requires one authorization — one item — per bank behind MeuPluggy).
+ */
+export function AddViaAggregatorButton({ includeSandbox, connectorId, connectorName }: { includeSandbox: boolean; connectorId: number; connectorName: string }) {
+  const { start, status, widget } = useConnectFlow(includeSandbox);
+  const bank: BankOption = { id: connectorId, name: connectorName, imageUrl: null, primaryColor: null, type: "PERSONAL_BANK", isOpenFinance: false, isSandbox: false, oauth: true, health: "ONLINE", isBeta: false };
+  return (
+    <span className="flex items-center gap-2">
+      <StatusText status={status} />
+      <Button variant="secondary" onClick={() => start({ kind: "new", bank })} disabled={status?.busy}>
+        <Link2 size={15} aria-hidden /> Adicionar outro banco do {connectorName}
       </Button>
       {widget}
     </span>
@@ -264,7 +283,7 @@ function MeuPluggySetup() {
           </a>
           , entre com a <strong>mesma conta</strong> e ative o MeuPluggy em <strong>Customização → Conectores</strong> (aba Conectores Diretos, grupo Pessoal).
         </li>
-        <li>Volte aqui, escolha MeuPluggy e entre com a conta do Meu Pluggy. Cada banco de lá vira uma instituição separada neste app.</li>
+        <li>Volte aqui, escolha MeuPluggy, selecione <strong>um</strong> banco e autorize. Para cada outro banco (Inter, C6…), repita: a Pluggy pede uma autorização por banco, e cada um vira uma instituição separada neste app.</li>
       </ol>
       <p className="mt-2">Se o widget disser “conector 200 não está disponível”, o passo 2 ainda não foi feito. Uso pessoal: até 5 conexões; o Meu Pluggy atualiza os dados a cada 24 h.</p>
     </details>

@@ -55,6 +55,12 @@ export function updateAccount(db: DB, id: string, patch: { displayName?: string 
   return db.update(accounts).set({ ...patch, updatedAt: nowIso() }).where(eq(accounts.id, id)).run().changes;
 }
 
+/** Nickname for an institution connection; empty restores the default (derived/connector name). */
+export function renameConnection(db: DB, id: string, name: string | null) {
+  const value = name?.trim().slice(0, 60) || null;
+  return db.update(connections).set({ displayName: value, updatedAt: nowIso() }).where(eq(connections.id, id)).run().changes;
+}
+
 export function removeConnection(db: DB, connectionId: string) {
   return db.delete(connections).where(eq(connections.id, connectionId)).run().changes;
 }

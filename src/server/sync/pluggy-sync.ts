@@ -3,6 +3,7 @@ import type { Item, PluggyClient, Transaction as PluggyTransaction } from "plugg
 import { addDays, addMonths, monthOf, today } from "@/core/dates";
 import type { DB } from "@/db/client";
 import { accounts, connections, syncRuns, transactions } from "@/db/schema";
+import { institutionFromAccountNames, isAggregatorConnector } from "@/integrations/pluggy/institutions";
 import { mapAccount, mapItem, mapTransaction } from "@/integrations/pluggy/mapper";
 import { categorize, loadRuleSpecs } from "../categorize";
 import { newId, nowIso } from "../ids";
@@ -94,6 +95,7 @@ export async function syncAll(db: DB, client: PluggyClient, opts: { trigger: Tri
         report.status = "partial";
         report.log.push(`✖ ${item.connector.name}: ${errorMessage(err)}`);
       }
+      nameAggregatorConnection(db, item.id, item.connector.name);
     }
     if (ids.length === 0) report.log.push("Nenhuma conexão encontrada. Conecte um banco na tela Contas.");
   } catch (err) {
@@ -215,4 +217,18 @@ export function upsertTransactions(
 function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+/**
+ * Aggregator items (MeuPluggy) all report "MeuPluggy" as their connector; name them after the
+ * real bank found in their account names so several of them stay distinguishable.
+ * Only fills an empty name — a name the user chose is never replaced.
+ */
+function nameAggregatorConnection(db: DB, connectionId: string, connectorName: string) {
+  if (!isAggregatorConnector(connectorName)) return;
+  const current = db.select({ displayName: connections.displayName }).from(connections).where(eq(connections.id, connectionId)).get();
+  if (current?.displayName) return;
+  const names = db.select({ name: accounts.name }).from(accounts).where(eq(accounts.connectionId, connectionId)).all().map((a) => a.name);
+  const identity = institutionFromAccountNames(names);
+  if (identity) db.update(connections).set({ displayName: identity.name, updatedAt: nowIso() }).where(eq(connections.id, connectionId)).run();
 }

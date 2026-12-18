@@ -101,4 +101,29 @@ describe("syncAll", () => {
     expect(report.connectionsSynced).toBe(1);
     expect(report.log.join(" ")).toContain("404");
   });
+  it("names each MeuPluggy connection after its real bank, without overriding the user's name", async () => {
+    const db = testDb();
+    const meu = { id: 200, name: "MeuPluggy", imageUrl: "https://x/meu.svg", primaryColor: "ef294b", isSandbox: false } as never;
+    const state = {
+      items: [pluggyItem({ id: "meu-nu", connector: meu }), pluggyItem({ id: "meu-inter", connector: meu })],
+      accounts: [
+        pluggyAccount({ id: "nu", itemId: "meu-nu", name: "Nu Pagamentos S.A. - Instituição de Pagamento" }),
+        pluggyAccount({ id: "in", itemId: "meu-inter", name: "Banco Inter S.A." }),
+      ],
+      transactions: [],
+    };
+    await syncAll(db, fakePluggy(state), { trigger: "connect", itemIds: ["meu-nu", "meu-inter"] });
+    const names = () => Object.fromEntries(db.select().from(connections).all().map((c) => [c.id, c.displayName]));
+    expect(names()).toEqual({ "meu-nu": "Nubank", "meu-inter": "Inter" });
+
+    db.update(connections).set({ displayName: "Inter PJ" }).where(eq(connections.id, "meu-inter")).run();
+    await syncAll(db, fakePluggy(state), { trigger: "manual", itemIds: ["meu-nu", "meu-inter"] });
+    expect(names()["meu-inter"]).toBe("Inter PJ");
+  });
+
+  it("leaves direct connectors unnamed (their connector name is already the bank)", async () => {
+    const db = testDb();
+    await syncAll(db, fakePluggy({ items: [pluggyItem()], accounts: [pluggyAccount()], transactions: [] }), { trigger: "cli" });
+    expect(db.select().from(connections).get()?.displayName).toBeNull();
+  });
 });

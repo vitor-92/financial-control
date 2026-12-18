@@ -82,7 +82,7 @@ export function TransactionsTable({ rows, categories, showAccount = true }: { ro
                   </div>
                   {showAccount ? (
                     <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-3">
-                      <InstitutionLogo name={r.institution?.name ?? "Manual"} imageUrl={r.institution?.imageUrl} manual={!r.institution} size={14} className="rounded" />
+                      <InstitutionLogo name={r.institution?.name ?? "Manual"} imageUrl={r.institution?.imageUrl} color={r.institution?.color} manual={!r.institution} size={14} className="rounded" />
                       {r.institution?.name ? `${r.institution.name} · ` : ""}
                       {r.accountName}
                     </span>

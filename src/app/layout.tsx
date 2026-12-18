@@ -9,7 +9,7 @@ import { currentScope } from "./current-scope";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Orca Finanças", template: "%s · Orca Finanças" },
+  title: { default: "Finanças", template: "%s · Finanças" },
   description: "Gestão de gastos local com Open Finance (Pluggy), orçamentos e metas.",
 };
 
@@ -26,9 +26,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <aside className="border-line px-4 pt-4 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-r md:py-6">
             <div className="mb-4 flex items-center gap-2 px-3 md:mb-6">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white" aria-hidden>
-                O
+                F
               </span>
-              <span className="font-semibold tracking-tight">Orca Finanças</span>
+              <span className="font-semibold tracking-tight">Finanças</span>
             </div>
             <div className="mb-4 md:mb-5">
               <ScopeSwitcher tree={scopeTree(db())} current={scope} />

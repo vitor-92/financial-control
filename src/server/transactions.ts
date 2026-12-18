@@ -4,6 +4,7 @@ import type { ReportTx } from "@/core/cashflow";
 import { monthRange, type ISODate, type ISOMonth } from "@/core/dates";
 import type { DB } from "@/db/client";
 import { accounts, categories, connections, transactions } from "@/db/schema";
+import { connectionBrand } from "@/integrations/pluggy/institutions";
 import { newId, nowIso } from "./ids";
 import type { AccountFilter } from "./scope";
 
@@ -61,7 +62,12 @@ export function listTransactions(db: DB, filters: TransactionFilters = {}) {
       tx: transactions,
       accountName: sql<string>`coalesce(${accounts.displayName}, ${accounts.name})`,
       accountType: accounts.type,
-      institution: { name: connections.connectorName, imageUrl: connections.connectorImageUrl },
+      connection: {
+        connectorName: connections.connectorName,
+        connectorImageUrl: connections.connectorImageUrl,
+        primaryColor: connections.primaryColor,
+        displayName: connections.displayName,
+      },
       category: { id: categories.id, name: categories.name, icon: categories.icon, color: categories.color, kind: categories.kind },
     })
     .from(transactions)
@@ -72,7 +78,11 @@ export function listTransactions(db: DB, filters: TransactionFilters = {}) {
     .orderBy(desc(transactions.date), desc(transactions.createdAt))
     .limit(f.limit)
     .offset(f.offset)
-    .all();
+    .all()
+    .map(({ connection, ...r }) => {
+      const brand = connection?.connectorName ? connectionBrand(connection) : null;
+      return { ...r, institution: brand ? { name: brand.label, imageUrl: brand.imageUrl, color: brand.color } : null };
+    });
   const total = db.select({ n: count() }).from(transactions).where(where).get()?.n ?? 0;
   return { rows, total };
 }

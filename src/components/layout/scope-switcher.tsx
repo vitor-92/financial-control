@@ -81,10 +81,13 @@ export function ScopeSwitcher({ tree, current }: { tree: ScopeTree; current: Acc
           </Option>
 
           {tree.institutions.map((inst) => (
-            <div key={inst.key} className="mt-1.5 border-t border-line pt-1.5" role="group" aria-label={inst.connection.connectorName}>
+            <div key={inst.key} className="mt-1.5 border-t border-line pt-1.5" role="group" aria-label={inst.brand.label}>
               <Option selected={current.key === inst.key} onSelect={() => pick(inst.key)}>
-                <InstitutionLogo name={inst.connection.connectorName} imageUrl={inst.connection.connectorImageUrl} color={inst.connection.primaryColor} />
-                <Label title={inst.connection.connectorName} detail={`Tudo de ${inst.connection.connectorName} · ${inst.accounts.length} ${inst.accounts.length === 1 ? "conta" : "contas"}`} />
+                <InstitutionLogo name={inst.brand.label} imageUrl={inst.brand.imageUrl} color={inst.brand.color} />
+                <Label
+                  title={inst.brand.label}
+                  detail={`Tudo de ${inst.brand.label} · ${inst.accounts.length} ${inst.accounts.length === 1 ? "conta" : "contas"}${inst.brand.via ? ` · via ${inst.brand.via}` : ""}`}
+                />
               </Option>
               {inst.accounts.map((a) => (
                 <AccountOption key={a.key} account={a} selected={current.key === a.key} onSelect={() => pick(a.key)} />
@@ -116,7 +119,7 @@ function ScopeMark({ scope }: { scope: AccountScope }) {
         <Layers size={15} />
       </span>
     );
-  return <InstitutionLogo name={scope.label} imageUrl={scope.imageUrl} manual={scope.kind === "manual" || (scope.kind === "account" && !scope.imageUrl)} />;
+  return <InstitutionLogo name={scope.kind === "account" ? scope.detail : scope.label} imageUrl={scope.imageUrl} color={scope.color} manual={scope.kind === "manual" || (scope.kind === "account" && !scope.imageUrl && !scope.color)} />;
 }
 
 function Option({ selected, onSelect, children, nested = false }: { selected: boolean; onSelect: () => void; children: React.ReactNode; nested?: boolean }) {

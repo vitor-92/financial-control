@@ -1,6 +1,6 @@
 ---
 name: new-feature
-description: Playbook de fatia vertical para adicionar uma funcionalidade ao Orca Finanças (schema → core → serviço → MCP → action → UI → testes → docs), na ordem que mantém tudo compilando e testado. Use ao implementar qualquer feature que atravesse camadas.
+description: Playbook de fatia vertical para adicionar uma funcionalidade ao Finanças (schema → core → serviço → MCP → action → UI → testes → docs), na ordem que mantém tudo compilando e testado. Use ao implementar qualquer feature que atravesse camadas.
 ---
 # Nova funcionalidade — fatia vertical
 

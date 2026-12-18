@@ -1,5 +1,5 @@
 /**
- * Orca Finance MCP server — gives Claude (Claude Code, Claude Desktop, any MCP
+ * Finanças MCP server — gives Claude (Claude Code, Claude Desktop, any MCP
  * client) structured, local-only access to the user's financial data.
  *
  * Design choices (see docs/agents.md § MCP):
@@ -286,7 +286,8 @@ server.registerTool(
       institutions: tree.institutions.map((i) => ({
         connectionId: i.connection.id,
         scope: i.key,
-        name: i.connection.connectorName,
+        name: i.brand.label,
+        via: i.brand.via ?? undefined,
         status: i.connection.status,
         sandbox: i.connection.isSandbox || undefined,
         accounts: i.accounts.map(acc),

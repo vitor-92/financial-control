@@ -40,4 +40,4 @@ if (existsSync("node_modules")) {
 const docker = sh('docker compose ps --format "{{.Service}}={{.State}}"');
 if (docker) lines.push(`docker: ${docker.split("\n").join(", ")}`);
 
-respond({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `Estado do projeto Orca Finanças:\n- ${lines.join("\n- ")}` } });
+respond({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `Estado do projeto Finanças:\n- ${lines.join("\n- ")}` } });

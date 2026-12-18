@@ -1,5 +1,5 @@
 /**
- * stdio entrypoint for the Orca Finance MCP server.
+ * stdio entrypoint for the Finanças MCP server.
  *   local:  npm run mcp:finance
  *   docker: docker compose run --rm -T mcp
  * Registered for Claude Code in .mcp.json.

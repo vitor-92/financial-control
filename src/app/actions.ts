@@ -7,7 +7,7 @@ import { parseBRL } from "@/core/money";
 import { db } from "@/db/client";
 import { isPluggyConfigured } from "@/lib/env";
 import { pluggy } from "@/integrations/pluggy/client";
-import { createManualAccount, removeConnection, updateAccount } from "@/server/accounts";
+import { createManualAccount, removeConnection, renameConnection, updateAccount } from "@/server/accounts";
 import { deleteBudget, upsertBudget } from "@/server/budgets";
 import { reapplyRules } from "@/server/categorize";
 import { addContribution, createGoal, deleteGoal, updateGoal } from "@/server/goals";
@@ -195,6 +195,10 @@ export async function createManualAccountAction(fd: FormData): Promise<ActionRes
 export async function renameAccountAction(id: string, name: string): Promise<ActionResult> {
   const value = name.trim().slice(0, 80);
   return run(() => void updateAccount(db(), id, { displayName: value === "" ? null : value }));
+}
+
+export async function renameConnectionAction(id: string, name: string): Promise<ActionResult> {
+  return run(() => void renameConnection(db(), id, name));
 }
 
 export async function toggleAccountHiddenAction(id: string, isHidden: boolean): Promise<ActionResult> {

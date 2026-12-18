@@ -20,6 +20,11 @@ export const connections = sqliteTable("connections", {
   id: text("id").primaryKey(),
   connectorId: integer("connector_id").notNull(),
   connectorName: text("connector_name").notNull(),
+  /**
+   * How the connection is shown. Set by the user, or derived by the sync for aggregator items
+   * (MeuPluggy → "Nubank"). Never overwritten by the sync once set.
+   */
+  displayName: text("display_name"),
   connectorImageUrl: text("connector_image_url"),
   primaryColor: text("primary_color"),
   isSandbox: integer("is_sandbox", { mode: "boolean" }).notNull().default(false),

@@ -1,4 +1,4 @@
-# Orca Finanças — guia para agentes
+# Finanças — guia para agentes
 
 Gerenciador de finanças pessoais **local-first**: puxa contas e transações do Open Finance via
 **Pluggy**, guarda tudo num SQLite local e entrega orçamentos, metas, recorrências e planejamento

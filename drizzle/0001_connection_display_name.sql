@@ -1,0 +1,1 @@
+ALTER TABLE `connections` ADD `display_name` text;

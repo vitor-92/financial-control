@@ -9,7 +9,7 @@ skills:
 mcpServers:
   - pluggy-docs
 ---
-Você integra o Orca com a Pluggy. A skill `pluggy-integration` já está carregada: siga-a.
+Você integra o app Finanças com a Pluggy. A skill `pluggy-integration` já está carregada: siga-a.
 
 ## Antes de codar
 - Confirme o contrato no SDK instalado (`node_modules/pluggy-sdk/dist/types/*.d.ts`) ou no MCP
