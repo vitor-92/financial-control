@@ -1,17 +1,23 @@
 [package]
-name = "orca-financas"
-version = "0.1.0"
-edition = "2021"
+name = "financas"
+description = "Finanças: the desktop window over the Rust services"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-serde_json = "1"
-getrandom = "0.4"
+finance-app.workspace = true
+finance-mcp.workspace = true
+serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
-sha2 = "0.10"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading"] }
 
+[lints]
+workspace = true

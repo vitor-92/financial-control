@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/app"]
+members = ["crates/core", "crates/app", "crates/mcp", "crates/gateway", "src-tauri"]
 
 [workspace.package]
 version = "0.2.0"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 finance-core = { path = "crates/core" }
 finance-app = { path = "crates/app" }
+finance-mcp = { path = "crates/mcp" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.44", default-features = false, features = ["cache", "serialize"] }

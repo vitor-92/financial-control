@@ -3,10 +3,10 @@ use crate::categories::must_exist;
 use crate::categorize::reapply_rules;
 use crate::db::{new_id, touch};
 use crate::error::{Result, invalid};
-use crate::models::{Rule, all};
+use crate::models::{Rule, all, first};
 use crate::validate;
 use finance_core::money::Cents;
-use finance_core::rules::{Direction, MatchType, compile_pattern, has_non_text_condition};
+use finance_core::rules::{Direction, MatchType, compile_pattern, has_non_text_condition, suggest_pattern};
 use rusqlite::{Connection, params};
 use serde::Serialize;
 
@@ -111,6 +111,18 @@ pub fn create(conn: &Connection, input: NewRule, apply_to_existing: bool) -> Res
     )?;
     let changed = if apply_to_existing { reapply_rules(conn, Some(&id))? } else { 0 };
     Ok(Created { id, changed })
+}
+
+/// Pattern and direction of a rule learned from one transaction. Learned from an expense, it must
+/// not recategorize income that happens to match.
+pub fn suggest(conn: &Connection, transaction: &str) -> Result<(String, Direction)> {
+    let sql =
+        "SELECT coalesce(description_raw, description), merchant_name, amount_cents FROM transactions WHERE id = ?1";
+    let found: Option<(String, Option<String>, Cents)> =
+        first(conn, sql, [transaction], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    let Some((description, merchant, cents)) = found else { return invalid("Transação não encontrada.") };
+    let direction = if cents < 0 { Direction::Out } else { Direction::In };
+    Ok((suggest_pattern(&description, merchant.as_deref()), direction))
 }
 
 pub fn set_enabled(conn: &Connection, id: &str, enabled: bool) -> Result<()> {

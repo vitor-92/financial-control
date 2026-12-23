@@ -8,18 +8,20 @@ use crate::claude::ClaudeCode;
 use crate::clock::today;
 use crate::db::row_counts;
 use crate::error::{Result, invalid};
-use crate::models::{Account, AccountType, Connection as BankConnection, GoalStatus, Trigger, first};
+use crate::models::{Account, AccountType, Connection as BankConnection, GoalStatus, Trigger};
 use crate::pluggy::Access;
 use crate::scope::{self, brand};
 use crate::sync::{BROKEN, SyncReport};
 use crate::transactions::{self as tx, Filters, NewTransaction};
 use crate::{accounts, assistant, budgets, categories, demo, goals, insights, rules, settings, statement, validate};
+use finance_core::cashflow::Summary;
 use finance_core::categories::Group;
 use finance_core::connectors::group_banks;
 use finance_core::dates::month_of;
 use finance_core::institutions::{Branding, is_aggregator};
-use finance_core::money::{Cents, MAX_CENTS, format_brl, parse_brl};
-use finance_core::rules::{Direction, MatchType, suggest_pattern};
+use finance_core::money::{Cents, MAX_CENTS, parse_brl};
+use finance_core::recurring::monthly_equivalent;
+use finance_core::rules::{Direction, MatchType};
 use finance_core::scope::intersect_accounts;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -106,32 +108,38 @@ pub fn call(app: &App, name: &str, args: Value) -> Result<Value> {
         "budgets" => {
             let month = a.month()?;
             db.read(|c| {
+                let views = budgets::list(c, &month, &today())?;
                 Ok(json!({
-                    "budgets": budgets::list(c, &month, &today())?,
+                    "spentCents": views.iter().map(|v| v.spent_cents).sum::<Cents>(),
+                    "availableCents": views.iter().map(|v| v.status.available_cents).sum::<Cents>(),
+                    "budgets": views,
                     "suggestions": budgets::suggestions(c, &month)?,
                     "categories": categories::list(c)?,
                 }))
             })
         }
-        "goals" => {
-            db.read(|c| Ok(json!({ "goals": goals::list(c, false, &today())?, "accounts": accounts::list(c, false)? })))
-        }
-        "planning" => db.read(|c| reply(insights::planning(c, month_of(&today()), &today())?)),
-        "recurring" => db.read(|c| {
-            let series = insights::recurring(c, &today(), ids(c, &a)?.as_deref())?;
-            let monthly: Vec<Cents> = series
-                .iter()
-                .map(|s| finance_core::recurring::monthly_equivalent(s.cadence, s.average_amount_cents))
-                .collect();
-            Ok(json!({ "series": series, "monthlyCents": monthly, "categories": categories::list(c)? }))
+        "goals" => db.read(|c| {
+            let goals = goals::list(c, false, &today())?;
+            Ok(json!({
+                "monthlyNeedCents": goals::planned_monthly_savings(&goals),
+                "goals": goals,
+                "accounts": accounts::list(c, false)?,
+            }))
         }),
+        "planning" => db.read(|c| reply(insights::planning(c, month_of(&today()), &today())?)),
+        "recurring" => db.read(|c| recurring_screen(c, &a)),
         "rules" => db.read(|c| Ok(json!({ "rules": rules::list(c)?, "categories": categories::list(c)? }))),
         "reports" => {
             let month = a.month()?;
             db.read(|c| {
                 let ids = ids(c, &a)?;
+                let series = insights::cashflow_series(c, &month, 12, ids.as_deref())?;
+                let total = |pick: fn(&Summary) -> Cents| series.iter().map(|m| pick(&m.summary)).sum::<Cents>();
                 Ok(json!({
-                    "series": insights::cashflow_series(c, &month, 12, ids.as_deref())?,
+                    "incomeCents": total(|s| s.income_cents),
+                    "expenseCents": total(|s| s.expense_cents),
+                    "investedCents": total(|s| s.invested_cents),
+                    "series": series,
                     "categories": insights::category_breakdown(c, &month, ids.as_deref())?,
                     "accounts": insights::account_breakdown(c, &month, ids.as_deref())?,
                 }))
@@ -204,11 +212,8 @@ pub fn call(app: &App, name: &str, args: Value) -> Result<Value> {
             done(format!("Regra criada · {} transações atualizadas", created.changed))
         }
         "rule_suggest" => {
-            let sql = "SELECT coalesce(description_raw, description), merchant_name FROM transactions WHERE id = ?1";
-            let found: Option<(String, Option<String>)> =
-                db.read(|c| first(c, sql, [a.required("id")?], |r| Ok((r.get(0)?, r.get(1)?))))?;
-            let Some((description, merchant)) = found else { return invalid("Transação não encontrada.") };
-            reply(suggest_pattern(&description, merchant.as_deref()))
+            let (pattern, direction) = db.read(|c| rules::suggest(c, a.required("id")?))?;
+            Ok(json!({ "pattern": pattern, "direction": direction }))
         }
         "rule_toggle" => db.write(|t| rules::set_enabled(t, a.required("id")?, a.flag("enabled"))).map(|()| DONE),
         "rule_delete" => db.write(|t| rules::delete(t, a.required("id")?)).map(|()| DONE),
@@ -242,7 +247,7 @@ pub fn call(app: &App, name: &str, args: Value) -> Result<Value> {
             let amount = if a.0["amountCents"].is_null() { a.amount("amount")? } else { a.cents("amountCents")? };
             db.write(|t| budgets::upsert(t, a.required("categoryId")?, amount, a.flag("rollover"))).map(|()| DONE)
         }
-        "budget_delete" => db.write(|t| budgets::delete(t, a.required("id")?)).map(|()| DONE),
+        "budget_delete" => db.write(|t| budgets::delete(t, a.required("categoryId")?)).map(|()| DONE),
         "goal_create" => {
             let new = goals::NewGoal {
                 name: a.required("name")?,
@@ -388,6 +393,25 @@ fn shell(app: &App, a: &Args) -> Result<Value> {
     })
 }
 
+/// Category of subscriptions, totalled apart.
+const SUBSCRIPTIONS: &str = "assinaturas";
+
+fn recurring_screen(conn: &Connection, a: &Args) -> Result<Value> {
+    let series = insights::recurring(conn, &today(), ids(conn, a)?.as_deref())?;
+    let monthly = |only: Option<&str>| -> Cents {
+        let bills = series.iter().filter(|s| {
+            s.is_active && s.direction == Direction::Out && only.is_none_or(|id| s.category_id.as_deref() == Some(id))
+        });
+        -bills.map(|s| monthly_equivalent(s.cadence, s.average_amount_cents)).sum::<Cents>()
+    };
+    Ok(json!({
+        "fixedMonthlyCents": monthly(None),
+        "subscriptionsMonthlyCents": monthly(Some(SUBSCRIPTIONS)),
+        "series": series,
+        "categories": categories::list(conn)?,
+    }))
+}
+
 fn list_transactions(conn: &Connection, a: &Args) -> Result<Value> {
     let review = a.flag("review");
     let month = a.month()?;
@@ -477,7 +501,13 @@ fn settings_screen(app: &App) -> Result<Value> {
         "backups": backups,
         "localBackups": backup::list(&app.local_backups()),
         "hasData": app.has_data()?,
+        "mcpCommand": mcp_command(),
     }))
+}
+
+fn mcp_command() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    Some(format!("claude mcp add financas -- \"{}\" --mcp", exe.display()))
 }
 
 fn access(a: &Args) -> Result<Access> {
@@ -523,11 +553,6 @@ fn recovery_kit(app: &App) -> String {
          backups: quem tiver os dois lê tudo.\r\n",
         app.recovery_key()
     )
-}
-
-/// "R$ 1.234,56" for the adapters that answer in text.
-pub fn brl(cents: Cents) -> String {
-    format_brl(cents)
 }
 
 #[cfg(all(test, windows))]
@@ -595,7 +620,7 @@ mod tests {
         assert_eq!((&row["amountCents"], &row["categoryId"]), (&json!(-30_00), &Value::Null));
 
         ok(&app, "transaction_set_category", json!({ "ids": [row["id"]], "categoryId": "mercado" }));
-        assert_eq!(ok(&app, "rule_suggest", json!({ "id": row["id"] })), "feira");
+        assert_eq!(ok(&app, "rule_suggest", json!({ "id": row["id"] }))["pattern"], "feira");
         ok(&app, "budget_save", json!({ "categoryId": "mercado", "amount": "100,00", "rollover": "on" }));
         let budget = ok(&app, "budgets", json!({ "month": "2026-05" }))["budgets"][0].clone();
         assert_eq!((&budget["spentCents"], &budget["budget"]["rollover"]), (&json!(30_00), &json!(true)));
