@@ -13,7 +13,7 @@ finance-core = { path = "crates/core" }
 finance-app = { path = "crates/app" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.44", default-features = false, features = ["backup", "cache"] }
+rusqlite = { version = "0.44", default-features = false, features = ["cache", "serialize"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
