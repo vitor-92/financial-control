@@ -254,6 +254,29 @@ fn goals_follow_contributions_or_an_account() {
 }
 
 #[test]
+fn rules_do_not_hide_again_what_the_user_brought_back() {
+    let (db, _) = setup();
+    let hide = rules::NewRule {
+        name: "r".into(),
+        pattern: "ifood".into(),
+        set_excluded: Some(true),
+        ..rules::NewRule::default()
+    };
+    assert_eq!(db.write(|t| rules::create(t, hide, true)).unwrap().changed, 3);
+    let hidden = || {
+        db.read(|c| {
+            Ok(c.prepare("SELECT id FROM transactions WHERE is_excluded")?
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    };
+    let first = hidden().unwrap().remove(0);
+    db.write(|t| set_excluded(t, &first, false)).unwrap();
+    assert_eq!(db.write(|t| crate::categorize::reapply_rules(t, None)).unwrap(), 0);
+    assert_eq!(hidden().unwrap().len(), 2);
+}
+
+#[test]
 fn rules_reapply_without_touching_the_users_choices() {
     let (db, _) = setup();
     db.write(|t| set_category(t, &["t2".into()], "lazer")).unwrap();

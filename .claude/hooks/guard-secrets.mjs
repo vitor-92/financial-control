@@ -36,6 +36,11 @@ if (tool === "Bash" || tool === "PowerShell") {
   const lines = cmd.split(/\r?\n/);
   const readsEnv = /(^|[;&|(]\s*)(cat|type|less|more|head|tail|bat|Get-Content|gc|sed|awk|grep|rg|findstr|strings|xxd|base64|source|\.)(?=\s)[^|;&<>]*?[\s/\\"']\.env(?!\.example)(\.[\w-]+)?(?![\w.])/i;
   if (lines.some((l) => readsEnv.test(l.trim()))) deny("Leitura de .env via shell bloqueada (credenciais).");
+  // The profile and the backups, whatever the reader: keys and bank data.
+  const readsProfile = /(^|[;&|(]\s*)(cat|type|less|more|head|tail|bat|Get-Content|gc|sed|awk|grep|rg|findstr|strings|xxd|od|base64|cp|copy|Copy-Item|cpi|mv|move|Move-Item)(?=\s)[^|;&<>]*(\.dpapi\b|\.orcabackup\b|FinancasDados\b)/i;
+  if (lines.some((l) => readsProfile.test(l.trim()))) deny("O perfil e os backups guardam dados bancários e chaves. Use as tools MCP `financas`.");
+  if (lines.some((l) => /docker(-|\s+)compose\b.*\sconfig\b/i.test(l))) deny("`docker compose config` imprime as credenciais do .env.");
+  if (lines.some((l) => /docker\s+(container\s+)?inspect\b/i.test(l))) ask("`docker inspect` mostra as variáveis do contêiner, com as credenciais da Pluggy. Confirme.");
   const dumpsEnv = /(^|[;&|(]\s*)(printenv|env|set)\s*($|[|;&>])|Get-ChildItem\s+env:|\$env:PLUGGY|echo\s+.*\$\{?PLUGGY_CLIENT_SECRET/i;
   if (lines.some((l) => dumpsEnv.test(l.trim())))
     deny("Imprimir variáveis de ambiente pode vazar o client secret da Pluggy.");

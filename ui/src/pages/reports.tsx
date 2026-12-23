@@ -18,7 +18,7 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader title="Relatórios" subtitle={`${scope.kind === "all" ? "Todas as contas" : scope.label} · 12 meses de fluxo de caixa, gastos por categoria e por conta.`} actions={<MonthPicker month={month} basePath="/relatorios" />} />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card>
           <CardTitle hint={<>12 meses: receitas <Money cents={d.incomeCents} /> · despesas <Money cents={d.expenseCents} /> · investido <Money cents={d.investedCents} /></>}>Fluxo de caixa</CardTitle>
           <CashflowChart data={series} />
@@ -35,7 +35,7 @@ export function ReportsPage() {
             <CategoryBars rows={breakdown} month={month} limit={30} />
           </Card>
           {/* Table view of the chart above: the accessible, exact-numbers twin. */}
-          <Card className="overflow-x-auto">
+          <Card className="relative overflow-x-auto">
             <CardTitle>Mês a mês</CardTitle>
             <table className="w-full min-w-[480px] text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-ink-2">

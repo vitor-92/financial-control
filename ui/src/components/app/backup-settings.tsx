@@ -28,7 +28,7 @@ export function BackupSettings({ settings }: { settings: Screens["settings"] }) 
   return (
     <Card>
       <CardTitle hint="Arquivos criptografados num pendrive, HD externo, pasta de rede ou pasta sincronizada">Backup</CardTitle>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => void chooseFolder()} disabled={pending}>
             <FolderOpen size={16} aria-hidden /> {schedule.folder ? "Trocar pasta" : "Escolher pasta"}

@@ -15,6 +15,9 @@ const OVERLAP: &str = "syncOverlapDays";
 /// How far back the first sync of an account goes.
 const INITIAL_MONTHS: &str = "initialSyncMonths";
 
+/// Items disconnected here that Pluggy may still list.
+const REMOVED: &str = "removedConnections";
+
 /// A missing or unreadable value is the same as "not set".
 pub fn get<T: DeserializeOwned>(conn: &Connection, key: &str) -> Result<Option<T>> {
     let text = first(conn, "SELECT value FROM settings WHERE key = ?1", [key], |r| r.get::<_, String>(0))?;
@@ -37,6 +40,16 @@ pub fn expected_income(conn: &Connection) -> Result<Cents> {
 
 pub fn split_target(conn: &Connection) -> Result<SplitTarget> {
     Ok(get(conn, SPLIT)?.unwrap_or(DEFAULT_SPLIT))
+}
+
+pub fn removed_connections(conn: &Connection) -> Result<Vec<String>> {
+    Ok(get(conn, REMOVED)?.unwrap_or_default())
+}
+
+pub fn add_removed_connection(conn: &Connection, id: &str) -> Result<()> {
+    let mut ids = removed_connections(conn)?;
+    ids.push(id.to_owned());
+    set(conn, REMOVED, &ids)
 }
 
 pub fn overlap_days(conn: &Connection) -> Result<i64> {

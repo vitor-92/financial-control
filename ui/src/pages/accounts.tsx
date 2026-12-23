@@ -55,7 +55,7 @@ export function AccountsPage() {
         }
       />
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {connections.map(({ connection: c, brand, broken, accounts, netCents }) => {
           const key = `conn:${c.id}`;
           return (

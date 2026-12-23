@@ -173,7 +173,8 @@ try {
   await page.run(`[...document.querySelectorAll('[role="option"]')].at(-1).click()`);
   await until("trocar de conta", () => page.run(`document.querySelector("h1").innerText !== "Visão geral"`));
   await page.shot("20-uma-conta");
-  await page.click("Todas as contas").catch(() => {});
+  await page.click("Ver todas as contas");
+  await page.see("Seguro para gastar");
 
   // Narrow window: no sideways scroll of the page.
   await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -181,7 +182,12 @@ try {
     await page.run(`location.hash = ${JSON.stringify(address)}`);
     await sleep(250);
     const extra = await page.run("document.documentElement.scrollWidth - innerWidth");
-    if (extra > 0) problems.push(`${address} passa ${extra}px da janela estreita`);
+    if (extra <= 0) continue;
+    const culprit = await page.run(`(() => {
+      const wide = [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).at(-1);
+      return wide ? wide.tagName + "." + wide.className + " " + wide.textContent.slice(0, 40) : "?";
+    })()`);
+    problems.push(`${address} passa ${extra}px da janela estreita: ${culprit}`);
   }
   await page.shot("21-estreita");
   await page.send("Emulation.clearDeviceMetricsOverride");

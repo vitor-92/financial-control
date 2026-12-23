@@ -111,7 +111,7 @@ function Window() {
             <ScopeSwitcher tree={shell.tree} current={shell.scope} />
           </div>
           <Sidebar items={ROUTES} reviewCount={shell.reviewCount} />
-          <p className="mt-6 hidden px-3 text-xs text-ink-3 md:block">Seus dados ficam só neste computador, criptografados.</p>
+          <p className="mt-6 hidden px-3 text-xs text-ink-3 md:block">Seus dados ficam guardados neste computador, criptografados.</p>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
           <Recover key={path}>

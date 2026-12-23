@@ -11,7 +11,7 @@ export interface NavItem {
 export function Sidebar({ items, reviewCount }: { items: NavItem[]; reviewCount: number }) {
   const { path: current } = useLocation();
   return (
-    <nav aria-label="Principal" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+    <nav aria-label="Principal" className="flex gap-1 relative overflow-x-auto md:flex-col md:overflow-visible">
       {items.map(({ path, label, Icon }) => {
         const active = path === current;
         return (

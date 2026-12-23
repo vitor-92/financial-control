@@ -48,7 +48,8 @@ Dependência em um só sentido: `src-tauri|mcp → app → core`. O `gateway` n�
 4. **Segredos e dados bancários não saem da máquina.** Nunca leia `.env` nem o perfil do usuário, nunca
    imprima conteúdo de transações em logs, nunca envie dados do usuário para serviços externos além da
    Pluggy (direto ou pelo gateway, que não guarda). Única exceção: o assistente de categorização manda ao
-   Claude só o texto digitado + catálogo de categorias, nunca transações. → ADR-0007
+   Claude só o texto digitado + catálogo de categorias, nunca transações. → ADR-0007. O MCP, quando o usuário o liga,
+   entrega o que for consultado ao provedor de IA dele; as telas avisam.
 5. **Lógica de negócio mora em `crates/core` com teste.** `api.rs`, tools MCP e telas são adaptadores finos.
 6. **Janela e MCP compartilham os mesmos serviços**: nunca recalcule um número de forma diferente num deles.
 7. Textos de tela em **pt-BR**; código, nomes e comentários em inglês.

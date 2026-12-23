@@ -19,6 +19,6 @@ Só o `gateway` roda em Docker. O aplicativo não: ele é instalado no Windows. 
 | Sintoma | Verifique |
 |---|---|
 | Contêiner reinicia | `docker compose logs gateway`: falta variável no `.env` ou `GATEWAY_SECRET` curto |
-| 401 no app | código vencido, usuário em `GATEWAY_REVOKED` ou `GATEWAY_SECRET` trocado |
+| 403 no app | código vencido, usuário em `GATEWAY_REVOKED` ou `GATEWAY_SECRET` trocado |
 | 404 numa conexão antiga | ela não nasceu pelo gateway: reconectar o banco |
 | `docker` não responde | Docker Desktop fechado; peça ao usuário antes de abrir, porque outros contêineres sobem junto |

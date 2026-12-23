@@ -3,7 +3,9 @@ use crate::clock::now_iso;
 use crate::error::{Result, invalid};
 use crate::models::{Category, all, first};
 use crate::validate;
-use finance_core::categories::{Group, Kind, OTHER_EXPENSES, OTHER_INCOME, TRANSFERS, unique_category_id};
+use finance_core::categories::{
+    Group, Kind, OTHER_EXPENSES, OTHER_INCOME, SYSTEM_CATEGORIES, TRANSFERS, unique_category_id,
+};
 use finance_core::text::fold;
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -13,6 +15,14 @@ const PALETTE: [&str; 8] = ["#0ea5e9", "#f97316", "#a855f7", "#10b981", "#ec4899
 pub fn list(conn: &Connection) -> Result<Vec<Category>> {
     let sql = format!("SELECT {} FROM categories c ORDER BY c.sort_order, c.name", Category::columns("c"));
     all(conn, &sql, [], |r| Category::read(r, 0))
+}
+
+/// Whether the user created or edited any category.
+pub fn customized(conn: &Connection) -> Result<bool> {
+    Ok(list(conn)?.iter().any(|c| {
+        let original = SYSTEM_CATEGORIES.iter().find(|o| o.id == c.id);
+        original.is_none_or(|o| c.name != o.name || c.group != o.group || c.color != o.color)
+    }))
 }
 
 pub fn get(conn: &Connection, id: &str) -> Result<Option<Category>> {

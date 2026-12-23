@@ -46,7 +46,7 @@ export function AccountsOverview({ rows, interactive = true }: { rows: AccountBr
               <span className="text-sm font-semibold">{g.name}</span>
             )}
           </div>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[420px] text-sm">
               <caption className="sr-only">Contas de {g.name}: saldo, entradas e saídas do mês</caption>
               <thead className="text-left text-xs text-ink-3">

@@ -203,10 +203,10 @@ pub fn call(app: &App, name: &str, args: Value) -> Result<Value> {
                 direction: a.choice("direction", Direction::parse, Direction::Any)?,
                 min_amount_cents: a.money("minAmount")?.map(Cents::abs),
                 max_amount_cents: a.money("maxAmount")?.map(Cents::abs),
-                account_id: None,
                 set_category_id: a.text("setCategoryId").map(String::from),
                 set_description: a.text("setDescription").map(String::from),
                 set_excluded: a.flag("setExcluded").then_some(true),
+                ..rules::NewRule::default()
             };
             let created = db.write(|t| rules::create(t, new, true))?;
             done(format!("Regra criada · {} transações atualizadas", created.changed))
@@ -291,8 +291,7 @@ pub fn call(app: &App, name: &str, args: Value) -> Result<Value> {
         "connection_remove" => {
             let id = a.required("id")?;
             // Revoking the consent is best effort: it may already be gone on the other side.
-            let revoked = app.with_bank(|client, _| client.delete_item(id)).is_ok();
-            db.write(|t| accounts::remove_connection(t, id))?;
+            let revoked = app.remove_connection(id)?;
             done(if revoked {
                 "Banco desconectado"
             } else {
@@ -372,8 +371,8 @@ fn ids(conn: &Connection, a: &Args) -> Result<Option<Vec<String>>> {
 /// What surrounds every screen: scope switcher, review badge, warnings.
 fn shell(app: &App, a: &Args) -> Result<Value> {
     let status = app.backup_status();
-    let bank = app.bank_config()?;
-    let assistant = app.assistant_ready()?;
+    let bank = app.bank_config();
+    let assistant = app.assistant_ready();
     let has_data = app.has_data()?;
     app.db.read(|c| {
         let scope = scope::resolve(c, a.text("scope").unwrap_or("all"))?;
@@ -479,7 +478,7 @@ fn accounts_screen(conn: &Connection) -> Result<Value> {
 
 /// Never includes a secret: only whether it exists and how to recognize it.
 fn settings_screen(app: &App) -> Result<Value> {
-    let bank = app.bank_config()?;
+    let bank = app.bank_config();
     let (mode, hint) = match bank.as_ref().map(|b| &b.access) {
         None => (None, None),
         Some(Access::Direct { client_id, .. }) => {
@@ -487,7 +486,7 @@ fn settings_screen(app: &App) -> Result<Value> {
         }
         Some(Access::Gateway { url, .. }) => (Some("gateway"), Some(url.clone())),
     };
-    let provider = match app.assistant_config()? {
+    let provider = match app.assistant_config() {
         AssistantConfig::ClaudeCode => "claudeCode",
         AssistantConfig::Api { .. } => "api",
         AssistantConfig::Off => "off",
@@ -667,6 +666,7 @@ mod tests {
         let folder = dir.path().join("pendrive");
         std::fs::create_dir(&folder).unwrap();
         ok(&app, "backup_schedule", json!({ "folder": folder }));
+        ok(&app, "account_create", json!({ "name": "Carteira", "type": "CASH" }));
         std::fs::remove_dir(&folder).unwrap();
         app.run_schedule().unwrap();
         let status = ok(&app, "shell", json!({}))["backup"].clone();
@@ -679,15 +679,105 @@ mod tests {
         ok(&app, "demo_seed", json!({}));
         app.safety_backup().unwrap();
         let (key, backup) = (ok(&app, "recovery_key", json!({})), backup::list(&app.local_backups()).remove(0).path);
+        let drive = dir.path().join("pendrive");
+        std::fs::create_dir(&drive).unwrap();
+        ok(&app, "backup_schedule", json!({ "folder": drive }));
         drop(app);
         let folder = dir.path().join("perfil");
+        // Windows reinstalled: nothing sealed by the old account opens any more.
+        for sealed in ["keys.dpapi", "bank.dpapi", "assistant.dpapi"] {
+            std::fs::write(folder.join(sealed), "de outra conta").unwrap();
+        }
+        assert!(App::open(&folder).is_err());
         std::fs::remove_file(folder.join("keys.dpapi")).unwrap();
         assert!(App::open(&folder).err().unwrap().to_string().contains("chave de recuperação"));
         let app = App::start_over(&folder).unwrap();
+        ok(&app, "settings", json!({}));
+        app.run_schedule().unwrap();
+        assert_eq!(std::fs::read_dir(&drive).unwrap().count(), 0, "an empty profile is not worth a backup");
         ok(&app, "backup_restore", json!({ "path": backup, "key": key }));
         assert_eq!(ok(&app, "shell", json!({}))["hasData"], true);
         let kept = std::fs::read_dir(&folder).unwrap().flatten();
         assert!(kept.into_iter().any(|f| f.file_name().to_string_lossy().starts_with("inacessivel-")));
+    }
+
+    #[test]
+    fn after_restoring_the_key_in_use_is_the_one_the_user_typed() {
+        let (_old, first) = profile();
+        ok(&first, "demo_seed", json!({}));
+        first.safety_backup().unwrap();
+        let (kit, path) = (ok(&first, "recovery_key", json!({})), backup::list(&first.local_backups()).remove(0).path);
+
+        // New computer, tried out with sample data before restoring.
+        let (_new, second) = profile();
+        ok(&second, "demo_seed", json!({}));
+        ok(&second, "backup_restore", json!({ "path": path, "key": kit, "replace": true }));
+        assert_eq!(ok(&second, "recovery_key", json!({})), kit);
+        let copy = backup::list(&second.local_backups()).remove(0).path;
+        ok(&first, "backup_inspect", json!({ "path": copy, "key": kit }));
+    }
+
+    #[test]
+    fn edited_categories_alone_are_already_data_to_protect() {
+        let (_old, first) = profile();
+        ok(&first, "demo_seed", json!({}));
+        first.safety_backup().unwrap();
+        let (kit, path) = (ok(&first, "recovery_key", json!({})), backup::list(&first.local_backups()).remove(0).path);
+        let (_new, second) = profile();
+        assert!(!second.has_data().unwrap());
+        ok(&second, "category_update", json!({ "id": "mercado", "name": "Feira" }));
+        let restore = json!({ "path": path, "key": kit });
+        assert!(error(&second, "backup_restore", restore).contains("já tem dados"));
+        assert!(second.db.read(crate::categories::customized).unwrap());
+    }
+
+    #[test]
+    fn a_backup_in_progress_does_not_undo_a_new_schedule() {
+        let (dir, app) = profile();
+        let folders = ["d", "e"].map(|name| dir.path().join(name));
+        folders.iter().for_each(|f| std::fs::create_dir(f).unwrap());
+        ok(&app, "backup_schedule", json!({ "folder": folders[0] }));
+        std::thread::scope(|threads| {
+            // The backup waits for the database, held here while the folder changes.
+            let backup = app.db.read(|_| {
+                let backup = threads.spawn(|| app.backup_now());
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                ok(&app, "backup_schedule", json!({ "folder": folders[1] }));
+                Ok(backup)
+            });
+            backup.unwrap().join().unwrap().unwrap();
+        });
+        let status = app.backup_status();
+        assert_eq!(status.schedule.folder.as_deref(), folders[1].to_str());
+        assert!(status.last_success_at.is_some());
+    }
+
+    #[test]
+    fn clearing_the_sample_keeps_what_the_user_added_to_it() {
+        let (_dir, app) = profile();
+        ok(&app, "demo_seed", json!({}));
+        let count = |table: &str| {
+            let sql = format!("SELECT count(*) FROM {table}");
+            app.db.read(|c| Ok(c.query_row(&sql, [], |r| r.get::<_, i64>(0))?)).unwrap()
+        };
+        let entry = json!({ "accountId": "demo-checking", "date": "2026-05-10", "description": "Real", "amount": "10", "direction": "out" });
+        ok(&app, "transaction_create", entry);
+        ok(&app, "demo_clear", json!({}));
+        assert_eq!((count("accounts"), count("transactions"), count("goals")), (1, 1, 0));
+        ok(&app, "demo_seed", json!({}));
+        assert_eq!(count("accounts"), 3);
+    }
+
+    #[test]
+    fn unreadable_credentials_do_not_lock_the_data() {
+        let (dir, app) = profile();
+        drop(app);
+        let folder = dir.path().join("perfil");
+        for sealed in ["bank.dpapi", "assistant.dpapi"] {
+            std::fs::write(folder.join(sealed), "de outra conta").unwrap();
+        }
+        let app = App::open(&folder).unwrap();
+        assert_eq!(ok(&app, "shell", json!({}))["bankConfigured"], false);
     }
 
     #[test]

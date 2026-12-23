@@ -83,6 +83,7 @@ fn bank_row(format: ImportFormat, currency: &str) -> Transaction {
         category_id: None,
         category_source: CategorySource::Default,
         is_excluded: false,
+        excluded_by_user: false,
         needs_review: true,
         installment_number: None,
         total_installments: None,
@@ -405,6 +406,7 @@ fn parse_native_row(row: &[String]) -> Result<Transaction> {
         category_id: native_text(category),
         category_source,
         is_excluded: flag(excluded)?,
+        excluded_by_user: false,
         needs_review: flag(review)?,
         installment_number: optional_integer(installment)?,
         total_installments: optional_integer(installments)?,
@@ -418,9 +420,14 @@ fn parse_native_row(row: &[String]) -> Result<Transaction> {
 
 /// Case-insensitive search for an SGML tag; returns what is before and after it.
 fn split_tag<'a>(text: &'a str, tag: &str) -> Option<(&'a str, &'a str)> {
-    let lower = text.to_ascii_lowercase();
-    let start = lower.find(&format!("<{}>", tag.to_ascii_lowercase()))?;
-    Some((&text[..start], &text[start + tag.len() + 2..]))
+    // Stops at the first match: lowercasing the rest of the file for each entry took minutes.
+    let end_of = |start: usize| {
+        let end = start + 1 + tag.len();
+        let bytes = text.as_bytes();
+        let same = bytes.get(start + 1..end)?.eq_ignore_ascii_case(tag.as_bytes()) && bytes.get(end) == Some(&b'>');
+        same.then_some(end + 1)
+    };
+    text.match_indices('<').find_map(|(start, _)| Some((&text[..start], &text[end_of(start)?..])))
 }
 
 fn ofx_field(record: &str, tag: &str) -> Option<String> {
@@ -598,8 +605,9 @@ pub(crate) fn insert(conn: &Connection, t: &Transaction) -> Result<()> {
         "INSERT INTO transactions (id, account_id, date, description, description_raw, merchant_name, amount_cents,
            currency, status, pluggy_category_id, pluggy_category, category_id, category_source, is_excluded,
            needs_review, installment_number, total_installments, notes, import_format, import_reference, created_at,
-           updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+           updated_at, excluded_by_user)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22,
+                 ?23)",
     )?
     .execute(params![
         t.id,
@@ -623,7 +631,8 @@ pub(crate) fn insert(conn: &Connection, t: &Transaction) -> Result<()> {
         t.import_format.map(ImportFormat::as_str),
         t.import_reference,
         t.created_at,
-        t.updated_at
+        t.updated_at,
+        t.excluded_by_user
     ])?;
     Ok(())
 }
@@ -765,6 +774,17 @@ mod tests {
         assert!(fresh(&open).unwrap_err().to_string().contains("incompleto"));
         let two = format!("{}{}", ofx("1", "-1.00"), ofx("2", "-1.00"));
         assert!(fresh(&two).unwrap_err().to_string().contains("uma conta"));
+    }
+
+    /// Seconds if each entry rescanned the rest of the file.
+    #[test]
+    fn reads_the_largest_ofx_quickly() {
+        let one = ofx("1", "-1.00");
+        let (start, end) = (one.find("<STMTTRN>").unwrap(), one.find("</BANKTRANLIST>").unwrap());
+        let file = format!("{}{}{}", &one[..start], one[start..end].repeat(20_000), &one[end..]);
+        let began = std::time::Instant::now();
+        assert_eq!(parse(file.as_bytes(), "BRL").unwrap().len(), 20_000);
+        assert!(began.elapsed().as_secs() < 15, "{:?}", began.elapsed());
     }
 
     #[test]

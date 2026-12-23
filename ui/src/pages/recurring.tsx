@@ -37,7 +37,7 @@ export function RecurringPage() {
       {all.length === 0 ? (
         <EmptyState title="Nada detectado ainda">Precisamos de pelo menos 3 ocorrências regulares para identificar uma conta recorrente.</EmptyState>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <SeriesTable title="Contas e assinaturas" series={bills} names={names} />
           {income.length ? <SeriesTable title="Entradas recorrentes" series={income} names={names} /> : null}
           {inactive.length ? <SeriesTable title="Parecem ter sido canceladas" hint="Sem cobrança no ciclo esperado" series={inactive} names={names} /> : null}
@@ -49,7 +49,7 @@ export function RecurringPage() {
 
 function SeriesTable({ title, hint, series, names }: { title: string; hint?: string; series: RecurringSeries[]; names: Map<string, string> }) {
   return (
-    <Card className="overflow-x-auto">
+    <Card className="relative overflow-x-auto">
       <CardTitle hint={hint}>{title}</CardTitle>
       <table className="w-full min-w-[640px] text-sm">
         <thead className="text-left text-xs uppercase tracking-wide text-ink-2">

@@ -1,8 +1,10 @@
 //! A profile: the encrypted database, its keys, and everything about this computer that must not
 //! travel inside a backup (credentials, backup folder).
 
+use crate::accounts;
 use crate::assistant;
 use crate::backup::{self, Schedule};
+use crate::categories;
 use crate::claude::{Api, ClaudeCode, Interpreter};
 use crate::clock::now_iso;
 use crate::db::{Db, Key, row_counts};
@@ -61,8 +63,10 @@ pub struct App {
     pub db: Db,
     keys: Mutex<Keys>,
     bank: Mutex<Option<Arc<Bank>>>,
-    /// Held during a sync or a restore, which must not overlap.
+    /// Held by what must not overlap: sync, restore, disconnecting a bank.
     busy: Mutex<()>,
+    /// Held while `backup.json` is read and rewritten.
+    status: Mutex<()>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -86,25 +90,28 @@ impl App {
         let path = profile.join(DATABASE);
         let keys = Keys::load_or_create(profile, path.exists())?;
         let db = Db::open(&path, &keys.database, |conn| local_backup(profile, conn, &keys.backup))?;
-        let bank = match load_json::<BankConfig>(profile, BANK_SECRET)? {
-            Some(config) => Some(connect(config)?),
-            None => None,
-        };
+        // Unusable credentials must not keep the user from their data: they can be typed again.
+        let bank = load_json(profile, BANK_SECRET).ok().flatten().and_then(|config| connect(config).ok());
         Ok(Self {
             profile: profile.to_owned(),
             db,
             keys: Mutex::new(keys),
             bank: Mutex::new(bank),
             busy: Mutex::new(()),
+            status: Mutex::new(()),
         })
     }
 
     /// For a profile whose keys were lost: sets the unreadable database aside (never deletes it)
-    /// and starts an empty one, into which a backup can be restored.
+    /// and starts an empty one, into which a backup can be restored. Credentials sealed by the same
+    /// lost Windows account go with it, and so does the schedule: it would fill the backup folder
+    /// with copies of an empty profile.
     pub fn start_over(profile: &Path) -> Result<Self> {
         let aside = profile.join(format!("inacessivel-{}", now_iso().replace([':', '.'], "-")));
         std::fs::create_dir_all(&aside)?;
-        for name in ["finance.db", "finance.db-wal", "finance.db-shm", "keys.dpapi"] {
+        for name in
+            [DATABASE, "finance.db-wal", "finance.db-shm", "keys.dpapi", BANK_SECRET, ASSISTANT_SECRET, BACKUP_STATUS]
+        {
             let file = profile.join(name);
             if file.exists() {
                 std::fs::rename(&file, aside.join(name))?;
@@ -115,8 +122,9 @@ impl App {
 
     // ---- banks
 
-    pub fn bank_config(&self) -> Result<Option<BankConfig>> {
-        load_json(&self.profile, BANK_SECRET)
+    /// `None` also when it cannot be read any more.
+    pub fn bank_config(&self) -> Option<BankConfig> {
+        load_json(&self.profile, BANK_SECRET).ok().flatten()
     }
 
     /// Checks the credentials with the service before keeping them.
@@ -156,20 +164,29 @@ impl App {
         sync(&self.db, &bank.client, trigger, only)
     }
 
+    /// Disconnects a bank and deletes its data here. Returns whether the consent was revoked too:
+    /// that is best effort, as it may already be gone on the other side or there is no internet.
+    pub fn remove_connection(&self, id: &str) -> Result<bool> {
+        let _busy = self.exclusive()?;
+        let revoked = self.with_bank(|client, _| client.delete_item(id)).is_ok();
+        self.db.write(|t| accounts::remove_connection(t, id, revoked))?;
+        Ok(revoked)
+    }
+
     fn exclusive(&self) -> Result<MutexGuard<'_, ()>> {
         match self.busy.try_lock() {
             Ok(guard) => Ok(guard),
             Err(std::sync::TryLockError::Poisoned(e)) => Ok(e.into_inner()),
             Err(std::sync::TryLockError::WouldBlock) => {
-                invalid("Já há uma sincronização ou restauração em andamento. Aguarde terminar.")
+                invalid("Já há uma sincronização ou outra mudança em andamento. Aguarde terminar.")
             }
         }
     }
 
     // ---- assistant
 
-    pub fn assistant_config(&self) -> Result<AssistantConfig> {
-        Ok(load_json(&self.profile, ASSISTANT_SECRET)?.unwrap_or_default())
+    pub fn assistant_config(&self) -> AssistantConfig {
+        load_json(&self.profile, ASSISTANT_SECRET).ok().flatten().unwrap_or_default()
     }
 
     pub fn set_assistant(&self, config: &AssistantConfig) -> Result<()> {
@@ -179,18 +196,18 @@ impl App {
         save_json(&self.profile, ASSISTANT_SECRET, config)
     }
 
-    pub fn assistant_ready(&self) -> Result<bool> {
-        Ok(match self.assistant_config()? {
+    pub fn assistant_ready(&self) -> bool {
+        match self.assistant_config() {
             AssistantConfig::ClaudeCode => ClaudeCode::find().is_some(),
             AssistantConfig::Api { .. } => true,
             AssistantConfig::Off => false,
-        })
+        }
     }
 
     /// Only the sentence and the categories leave the computer.
     pub fn interpret(&self, instruction: &str) -> Result<assistant::Plan> {
         let instruction = assistant::check_instruction(instruction)?;
-        let interpreter: Box<dyn Interpreter> = match self.assistant_config()? {
+        let interpreter: Box<dyn Interpreter> = match self.assistant_config() {
             AssistantConfig::Api { key } => Box::new(Api::new(key)),
             AssistantConfig::ClaudeCode => match ClaudeCode::find() {
                 Some(claude) => Box::new(claude),
@@ -219,8 +236,12 @@ impl App {
         serde_json::from_slice(&text).unwrap_or_default()
     }
 
-    fn save_status(&self, status: &BackupStatus) -> Result<()> {
-        let text = serde_json::to_vec_pretty(status).expect("plain data");
+    /// Changes only what `change` touches: the schedule may be edited while a backup runs.
+    fn update_status(&self, change: impl FnOnce(&mut BackupStatus)) -> Result<()> {
+        let _status = locked(&self.status);
+        let mut status = self.backup_status();
+        change(&mut status);
+        let text = serde_json::to_vec_pretty(&status).expect("plain data");
         write_atomically(&self.profile.join(BACKUP_STATUS), &text)
     }
 
@@ -234,7 +255,10 @@ impl App {
         if schedule.every_days > 90 || !(1..=365).contains(&schedule.keep) {
             return invalid("Frequência ou quantidade de backups inválida.");
         }
-        self.save_status(&BackupStatus { schedule, last_error: None, ..self.backup_status() })
+        self.update_status(|status| {
+            status.schedule = schedule;
+            status.last_error = None;
+        })
     }
 
     pub fn local_backups(&self) -> PathBuf {
@@ -243,27 +267,28 @@ impl App {
 
     /// Backup to the chosen folder, recording the outcome.
     pub fn backup_now(&self) -> Result<PathBuf> {
-        let mut status = self.backup_status();
-        let Some(folder) = status.schedule.folder.clone().map(PathBuf::from) else {
+        let Schedule { folder, keep, .. } = self.backup_status().schedule;
+        let Some(folder) = folder.map(PathBuf::from) else {
             return invalid("Escolha antes a pasta dos backups.");
         };
         let key = self.backup_key();
         let result = self.db.read(|conn| backup::create(conn, &folder, &key));
-        match &result {
-            Ok(_) => {
-                backup::prune(&folder, status.schedule.keep as usize);
-                status.last_success_at = Some(now_iso());
-                status.last_error = None;
-            }
-            Err(e) => status.last_error = Some(e.to_string()),
+        if result.is_ok() {
+            backup::prune(&folder, keep as usize, &key);
         }
-        self.save_status(&status)?;
+        self.update_status(|status| {
+            if result.is_ok() {
+                status.last_success_at = Some(now_iso());
+            }
+            status.last_error = result.as_ref().err().map(ToString::to_string);
+        })?;
         result
     }
 
     /// Called when the app opens and every hour. A failure is recorded and shown, not raised.
     pub fn run_schedule(&self) -> Result<()> {
-        if self.backup_status().schedule.is_due(SystemTime::now()) {
+        let due = self.backup_status().schedule.is_due(SystemTime::now(), &self.backup_key());
+        if due && self.has_data()? {
             // The outcome, good or bad, is in the status.
             let _ = self.backup_now();
         }
@@ -276,10 +301,12 @@ impl App {
         self.db.read(|conn| local_backup(&self.profile, conn, &key))
     }
 
+    /// Anything the user would miss, edited categories and settings included.
     pub fn has_data(&self) -> Result<bool> {
-        let user_tables = ["connections", "accounts", "rules", "budgets", "goals"];
+        let user_tables = ["connections", "accounts", "rules", "budgets", "goals", "settings"];
         let counts = self.db.read(row_counts)?;
-        Ok(counts.iter().any(|(table, rows)| user_tables.contains(table) && *rows > 0))
+        Ok(counts.iter().any(|(table, rows)| user_tables.contains(table) && *rows > 0)
+            || self.db.read(categories::customized)?)
     }
 
     pub fn open_backup(&self, path: &Path, key: Option<&str>) -> Result<(Connection, Option<Key>)> {
@@ -290,10 +317,10 @@ impl App {
 
     pub fn restore(&self, path: &Path, key: Option<&str>, replace: bool) -> Result<()> {
         let (source, typed) = self.open_backup(path, key)?;
-        let was_empty = !self.has_data()?;
-        self.replace_data(&source, replace)?;
-        if let Some(typed) = typed.filter(|_| was_empty) {
-            // New computer: keep using the recovery key the user already has written down.
+        // The key just typed is one the user has written down, so it is the one to go on with, also
+        // for the copy taken now. The profile's own key may never have been seen by anyone.
+        self.replace_data(&source, replace, typed.as_ref())?;
+        if let Some(typed) = typed {
             let mut keys = locked(&self.keys);
             keys.backup = typed;
             keys.save(&self.profile)?;
@@ -303,16 +330,17 @@ impl App {
 
     /// Imports the database file of the web version.
     pub fn import_web_database(&self, path: &Path, replace: bool) -> Result<()> {
-        self.replace_data(&backup::open_web_database(path)?, replace)
+        self.replace_data(&backup::open_web_database(path)?, replace, None)
     }
 
-    fn replace_data(&self, source: &Connection, replace: bool) -> Result<()> {
+    fn replace_data(&self, source: &Connection, replace: bool, key: Option<&Key>) -> Result<()> {
         let _busy = self.exclusive()?;
         if self.has_data()? {
             if !replace {
                 return invalid("Este perfil já tem dados. Confirme que quer substituí-los.");
             }
-            self.safety_backup()?;
+            let key = key.cloned().unwrap_or_else(|| self.backup_key());
+            self.db.read(|conn| local_backup(&self.profile, conn, &key))?;
         }
         backup::restore(&self.db, source)
     }
@@ -322,7 +350,7 @@ fn local_backup(profile: &Path, conn: &Connection, key: &Key) -> Result<()> {
     let folder = profile.join("backups");
     std::fs::create_dir_all(&folder)?;
     backup::create(conn, &folder, key)?;
-    backup::prune(&folder, LOCAL_BACKUPS);
+    backup::prune(&folder, LOCAL_BACKUPS, key);
     Ok(())
 }
 

@@ -74,7 +74,7 @@ pub fn reapply_rules(conn: &Connection, only: Option<&str>) -> Result<usize> {
         let Some(effect) = rules.apply(&target(&tx)) else { continue };
         let recategorized = effect.category_id.is_some() && effect.category_id != tx.category_id;
         let description = effect.description.unwrap_or_else(|| tx.description.clone());
-        let is_excluded = effect.is_excluded.unwrap_or(tx.is_excluded);
+        let is_excluded = effect.is_excluded.filter(|_| !tx.excluded_by_user).unwrap_or(tx.is_excluded);
         if !recategorized && description == tx.description && is_excluded == tx.is_excluded {
             continue;
         }

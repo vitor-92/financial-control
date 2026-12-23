@@ -47,7 +47,7 @@ export function TransactionsTable({ rows, categories, showAccount = true }: { ro
         <Feedback feedback={feedback} />
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-2">
             <tr>
@@ -160,6 +160,7 @@ function RuleFromTransaction({ row, pattern, categories, onClose }: { row: Trans
           </Field>
           <Field label="Categorizar como">
             <select name="setCategoryId" defaultValue={row.tx.categoryId ?? ""} className={inputClass}>
+              <option value="">Não mudar</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

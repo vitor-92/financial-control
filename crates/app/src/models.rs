@@ -1,6 +1,6 @@
 //! Rows as stored. They serialize in camelCase, the shape the screens read.
 
-use crate::error::Result;
+use crate::error::{Result, invalid};
 use finance_core::categories::{Group, Kind};
 use finance_core::rules::{Direction, MatchType, RuleSpec};
 use finance_core::text_enum;
@@ -169,6 +169,8 @@ table!(Transaction {
     category_id: Option<String>,
     category_source: CategorySource,
     is_excluded: bool,
+    /// The user decided `is_excluded`, so rules leave it alone.
+    excluded_by_user: bool,
     needs_review: bool,
     installment_number: Option<i64>,
     total_installments: Option<i64>,
@@ -224,6 +226,51 @@ table!(SyncRun {
     transactions_removed: i64,
     log: Option<String>,
 });
+
+/// Whether every row can be read back: data from a file is only accepted if the screens will open.
+pub fn check_readable(conn: &Sqlite) -> Result<()> {
+    macro_rules! read_all { ($($model:ident in $table:literal),+ $(,)?) => { $(
+        let sql = format!("SELECT {} FROM {} t", $model::columns("t"), $table);
+        let mut select = conn.prepare(&sql)?;
+        let mut rows = select.query([])?;
+        while let Some(row) = rows.next()? {
+            if $model::read(row, 0).is_err() {
+                return invalid("O arquivo tem registros que este aplicativo não reconhece. Nada foi alterado.");
+            }
+        }
+    )+ } }
+    read_all!(
+        Connection in "connections",
+        Account in "accounts",
+        Category in "categories",
+        Transaction in "transactions",
+        Rule in "rules",
+        Budget in "budgets",
+        Goal in "goals",
+        SyncRun in "sync_runs",
+    );
+    for (table, column) in [("transactions", "date"), ("goal_contributions", "date"), ("goals", "target_date")] {
+        let sql = format!("SELECT 1 FROM {table} WHERE {column} IS NOT NULL AND date({column}) IS NOT {column}");
+        if conn.prepare(&sql)?.exists([])? {
+            return invalid("O arquivo tem datas inválidas. Nada foi alterado.");
+        }
+    }
+    let amounts = [
+        ("accounts", "balance_cents"),
+        ("transactions", "amount_cents"),
+        ("budgets", "amount_cents"),
+        ("goals", "target_cents"),
+        ("goal_contributions", "amount_cents"),
+    ];
+    for (table, column) in amounts {
+        let sql =
+            format!("SELECT 1 FROM {table} WHERE typeof({column}) <> 'integer' OR {column} NOT BETWEEN -?1 AND ?1");
+        if conn.prepare(&sql)?.exists([finance_core::money::MAX_CENTS])? {
+            return invalid("O arquivo tem valores fora do limite. Nada foi alterado.");
+        }
+    }
+    Ok(())
+}
 
 impl Account {
     pub fn label(&self) -> &str {

@@ -177,6 +177,7 @@ impl BankTransaction {
             category_id: None,
             category_source: CategorySource::Default,
             is_excluded: false,
+            excluded_by_user: false,
             needs_review: true,
             installment_number: card.installment_number,
             total_installments: card.total_installments,
@@ -220,14 +221,17 @@ impl Access {
             Self::Gateway { token, .. } if token.is_empty() => invalid("Informe o código de acesso do servidor."),
             // Bank data must not travel in clear, except inside this computer.
             Self::Gateway { url, .. } => {
-                let local = ["http://localhost", "http://127.0.0.1"].iter().any(|host| {
-                    url.strip_prefix(host).is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))
+                let parsed = url.parse::<ureq::http::Uri>().ok();
+                let safe = parsed.is_some_and(|uri| {
+                    // `localhost:1@other.host` goes to the other host.
+                    !uri.authority().is_none_or(|a| a.as_str().contains('@'))
+                        && match uri.scheme_str() {
+                            Some("https") => true,
+                            Some("http") => matches!(uri.host(), Some("localhost" | "127.0.0.1")),
+                            _ => false,
+                        }
                 });
-                if url.starts_with("https://") || local {
-                    Ok(())
-                } else {
-                    invalid("Use um endereço https:// para o servidor.")
-                }
+                if safe { Ok(()) } else { invalid("Use um endereço https:// para o servidor.") }
             }
             Self::Direct { .. } => Ok(()),
         }
@@ -382,7 +386,11 @@ impl Client {
         let mut all = page.results;
         let mut last = None;
         for _ in 0..MAX_PAGES {
-            let Some(after) = page.next.as_deref().and_then(cursor).map(str::to_owned) else { return Ok(all) };
+            let Some(next) = page.next.filter(|n| !n.is_empty()) else { return Ok(all) };
+            let Some(after) = cursor(&next).map(str::to_owned) else {
+                // Taking this for the end would pass a partial list for a complete one.
+                return invalid("A Pluggy devolveu uma página que não reconheço. Tente de novo mais tarde.");
+            };
             if last.as_ref() == Some(&after) {
                 break;
             }
@@ -555,7 +563,11 @@ pub(crate) mod tests {
         let gateway = |url: &str| Access::Gateway { url: url.into(), token: "t".into() }.validate().is_ok();
         assert!(gateway("https://servidor.exemplo") && gateway("http://localhost:8080") && gateway("http://127.0.0.1"));
         assert!(
-            !gateway("http://servidor.exemplo") && !gateway("http://localhost.exemplo.com") && !gateway("file:///x")
+            !gateway("http://servidor.exemplo")
+                && !gateway("http://localhost:1@servidor.exemplo")
+                && !gateway("https://a@b.c")
+                && !gateway("http://localhost.exemplo.com")
+                && !gateway("file:///x")
         );
     }
 
@@ -621,6 +633,14 @@ pub(crate) mod tests {
             "{}",
             seen[5]
         );
+    }
+
+    #[test]
+    fn an_unknown_next_page_is_an_error_not_a_short_list() {
+        let (base, handle) = server(vec![(200, r#"{"results":[],"next":"/v2/transactions?page=2"}"#)]);
+        let client = Client::at(&base, Access::Gateway { url: base.clone(), token: "t".into() });
+        assert!(client.transactions("a", "2026-01-01").unwrap_err().to_string().contains("não reconheço"));
+        handle.join().unwrap();
     }
 
     #[test]

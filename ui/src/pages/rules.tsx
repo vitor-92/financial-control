@@ -17,7 +17,7 @@ export function RulesPage() {
         subtitle="Categorize, renomeie ou oculte transações automaticamente. Regras vencem a categoria da Pluggy; escolhas manuais vencem as regras."
         actions={<ReapplyRulesButton />}
       />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {rules.length === 0 ? (
           <EmptyState title="Nenhuma regra">Dica: na lista de transações, o ícone de varinha cria uma regra a partir de qualquer lançamento.</EmptyState>
         ) : (

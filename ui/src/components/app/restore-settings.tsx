@@ -55,7 +55,7 @@ export function RestoreSettings({ settings }: { settings: Pick<Screens["settings
   return (
     <Card>
       <CardTitle hint="Nada muda antes de você conferir o conteúdo e confirmar">Restaurar ou importar</CardTitle>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void choose("backup")} disabled={pending}>
             <FolderSearch size={16} aria-hidden /> Abrir backup

@@ -57,7 +57,7 @@ export function OverviewPage() {
           ) : "Sincronize, importe um extrato ou adicione lançamentos."}
         </EmptyState>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <BackupNotice backup={backup} />
           {d.reviewCount > 0 ? (
             <Link href="/transacoes?revisar=1" className="flex items-center justify-between rounded-2xl border border-line bg-surface px-5 py-3 text-sm hover:bg-surface-2">

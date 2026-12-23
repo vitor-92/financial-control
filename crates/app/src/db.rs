@@ -2,6 +2,7 @@
 
 use crate::clock::now_iso;
 use crate::error::{Result, invalid};
+use crate::models::check_readable;
 use finance_core::categories::SYSTEM_CATEGORIES;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use std::path::Path;
@@ -18,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_connection_display_name.sql"),
     include_str!("../migrations/0002_statement_import_identity.sql"),
     include_str!("../migrations/0003_card_bill_payments.sql"),
+    include_str!("../migrations/0004_user_exclusion.sql"),
 ];
 
 /// Every table with user data, parents before children.
@@ -99,10 +101,11 @@ fn prepare(conn: &Connection) -> Result<()> {
 /// Databases from the first (Node) version tracked migrations in a table of their own.
 fn schema_version(conn: &Connection) -> Result<usize> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    let has_legacy: bool =
-        conn.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = '__drizzle_migrations')", [], |r| {
-            r.get(0)
-        })?;
+    let has_legacy: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = '__drizzle_migrations' AND type = 'table')",
+        [],
+        |r| r.get(0),
+    )?;
     let version = if version == 0 && has_legacy {
         conn.query_row("SELECT count(*) FROM __drizzle_migrations", [], |r| r.get(0))?
     } else {
@@ -147,7 +150,8 @@ fn seed_categories(conn: &Connection) -> Result<()> {
 /// Plaintext SQLite image of the whole database, only ever held in memory (backups encrypt it).
 pub fn export_image(conn: &Connection) -> Result<Zeroizing<Vec<u8>>> {
     let mut copy = Connection::open_in_memory()?;
-    migrate(&copy, MIGRATIONS.len())?;
+    // On the source's own version: this also runs right before a migration.
+    migrate(&copy, schema_version(conn)?)?;
     copy_rows(conn, &copy)?;
     Ok(Zeroizing::new(copy.serialize("main")?.to_vec()))
 }
@@ -173,15 +177,33 @@ pub fn open_image(mut image: Zeroizing<Vec<u8>>) -> Result<Connection> {
     if version == 0 {
         return invalid("O arquivo não é um banco do Finanças.");
     }
-    let clean = Connection::open_in_memory()?;
     if version > MIGRATIONS.len() {
         return invalid("Este arquivo foi criado por uma versão mais nova do aplicativo. Atualize o Finanças.");
     }
+    require_plain_tables(&source)?;
+    let clean = Connection::open_in_memory()?;
     migrate(&clean, version)?;
     copy_rows(&source, &clean)?;
     prepare(&clean)?;
     check_links(&clean)?;
+    check_readable(&clean)?;
     Ok(clean)
+}
+
+/// A view or a computed column under a known name would run SQL chosen by whoever made the file.
+fn require_plain_tables(source: &Connection) -> Result<()> {
+    for table in TABLES {
+        let plain: bool = source.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = ?1 AND type = 'table' AND rootpage > 0)
+                AND NOT EXISTS (SELECT 1 FROM pragma_table_xinfo(?1) WHERE hidden <> 0)",
+            [table],
+            |r| r.get(0),
+        )?;
+        if !plain {
+            return invalid("O arquivo não tem a estrutura esperada de um banco do Finanças.");
+        }
+    }
+    Ok(())
 }
 
 /// Replaces everything in the open database with the contents of `source`, in one transaction.
@@ -205,7 +227,8 @@ fn check_links(conn: &Connection) -> Result<()> {
 fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     for table in TABLES {
         let columns: Vec<String> = target
-            .prepare(&format!("SELECT '\"' || name || '\"' FROM pragma_table_info('{table}')"))?
+            // Backticks: SQLite reads an unknown name in double quotes as a text, not as an error.
+            .prepare(&format!("SELECT '`' || name || '`' FROM pragma_table_info('{table}')"))?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         let list = columns.join(", ");
@@ -385,6 +408,54 @@ mod tests {
     }
 
     #[test]
+    fn refuses_files_that_would_break_the_app_or_run_sql() {
+        let refused = |change: &str| {
+            let db = Db::in_memory().unwrap();
+            add_account(&db, "a");
+            let mut file = Connection::open_in_memory().unwrap();
+            let image = db.read(export_image).unwrap();
+            file.deserialize_read_exact("main", image.as_slice(), image.len(), false).unwrap();
+            file.execute_batch(change).unwrap();
+            open_image(Zeroizing::new(file.serialize("main").unwrap().to_vec())).err().map(|e| e.to_string())
+        };
+        assert_eq!(refused("SELECT 1"), None);
+        let insert = "INSERT INTO transactions (id, account_id, date, description, amount_cents) VALUES ('t', 'a', ";
+        for (change, message) in [
+            ("UPDATE accounts SET type = 'X'".to_owned(), "não reconhece"),
+            (format!("{insert} '2026-02-30', 'x', 1)"), "datas inválidas"),
+            (format!("{insert} '2026-02-03', 'x', 9000000000000000000)"), "fora do limite"),
+            ("ALTER TABLE rules RENAME TO r; CREATE VIEW rules AS SELECT * FROM r".to_owned(), "estrutura esperada"),
+            ("ALTER TABLE goals ADD COLUMN c AS (length(name))".to_owned(), "estrutura esperada"),
+        ] {
+            let error = refused(&change).expect(&change);
+            assert!(error.contains(message), "{change}: {error}");
+        }
+    }
+
+    /// The copy taken before every migration must work on the schema of that moment.
+    #[test]
+    fn exports_every_past_version() {
+        for version in 1..=MIGRATIONS.len() {
+            let old = Connection::open_in_memory().unwrap();
+            migrate(&old, version).unwrap();
+            seed_categories(&old).unwrap();
+            old.execute_batch(
+                "INSERT INTO accounts (id, source, type, name) VALUES ('a', 'manual', 'CASH', 'a');
+                 INSERT INTO transactions (id, account_id, date, description, amount_cents)
+                 VALUES ('t', 'a', '2026-02-03', 'x', -1);",
+            )
+            .unwrap();
+            let current = open_image(export_image(&old).unwrap()).unwrap();
+            let text: i64 = current
+                .query_row("SELECT count(*) FROM transactions WHERE typeof(excluded_by_user) <> 'integer'", [], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert_eq!((text, row_counts(&current).unwrap()[3]), (0, ("transactions", 1)), "version {version}");
+        }
+    }
+
+    #[test]
     fn backs_up_before_migrating_and_stops_if_that_fails() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("finance.db");
@@ -401,6 +472,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(called, 2);
+        assert_eq!(Db::open(&path, &key(1), |_| Ok(())).unwrap().read(schema_version).unwrap(), MIGRATIONS.len());
         Db::open(&path, &key(1), |_| invalid("não deveria chamar")).unwrap();
     }
 }

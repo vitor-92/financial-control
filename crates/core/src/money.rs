@@ -27,9 +27,13 @@ pub fn parse_brl(input: &str) -> Option<Cents> {
     let trimmed: String = input.replace("R$", "").chars().filter(|c| !c.is_whitespace()).collect();
     let negative = trimmed.starts_with('-');
     let body = trimmed.strip_prefix(['-', '+']).unwrap_or(&trimmed);
-    let normalized = if body.contains(',') {
-        body.replace('.', "").replacen(',', ".", 1)
-    } else if body.matches('.').count() > 1 || is_grouped_integer(body) {
+    let normalized = if let Some((whole, decimals)) = body.split_once(',') {
+        // "1,234.56" would silently become R$ 1,23.
+        if whole.contains('.') && !is_grouped_integer(whole) {
+            return None;
+        }
+        format!("{}.{decimals}", whole.replace('.', ""))
+    } else if is_grouped_integer(body) {
         body.replace('.', "")
     } else {
         body.to_owned()
@@ -113,7 +117,7 @@ mod tests {
         ] {
             assert_eq!(parse_brl(input), Some(cents), "{input}");
         }
-        for garbage in ["abc", "", "1,2,3", "1,", "--1", "R$"] {
+        for garbage in ["abc", "", "1,2,3", "1,", "--1", "R$", "1,234.56", "1.234.56", "12.34,56"] {
             assert_eq!(parse_brl(garbage), None, "{garbage}");
         }
     }

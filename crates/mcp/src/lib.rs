@@ -196,6 +196,9 @@ mod tests {
         let s = Session::new();
         let set = s.tool("set_budget", json!({ "categoryId": "viagens", "monthlyLimit": 850.5 }));
         assert!(set["monthlyLimit"].as_str().unwrap().ends_with("850,50"));
+        // Changing the limit alone does not throw the accumulated balance away.
+        s.tool("set_budget", json!({ "categoryId": "viagens", "monthlyLimit": 850, "rollover": true }));
+        assert_eq!(s.tool("set_budget", json!({ "categoryId": "viagens", "monthlyLimit": 900 }))["rollover"], true);
         assert!(s.raw("set_budget", json!({ "categoryId": "salario", "monthlyLimit": 10 })).0.contains("despesa"));
         let (text, is_error) = s.raw("set_budget", json!({ "categoryId": "viagens", "monthlyLimit": "dez" }));
         assert!(is_error && text.contains("monthlyLimit"), "{text}");

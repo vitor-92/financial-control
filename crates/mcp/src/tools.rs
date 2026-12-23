@@ -135,7 +135,7 @@ pub fn definitions() -> Vec<Value> {
             json!({
                 "categoryId": text("Id da categoria"),
                 "monthlyLimit": { "type": "number", "exclusiveMinimum": 0, "description": "Limite em reais, ex.: 850.00" },
-                "rollover": { "type": "boolean", "default": false },
+                "rollover": { "type": "boolean", "description": "Acumular sobra e estouro. Omitido: mantém como está (novo orçamento: não)" },
             }), &["categoryId", "monthlyLimit"]),
         definition("create_goal", Write, "Criar meta",
             "Cria uma meta de economia. Valores em reais. Confirme com o usuário antes.",
@@ -347,8 +347,11 @@ pub fn call(app: &App, name: &str, arguments: &Value) -> Result<Value> {
         "create_rule" => db.write(|t| create_rule(t, &a)),
         "set_budget" => {
             let (category, limit) = (a.need("categoryId"), a.reais("monthlyLimit")?);
-            let rollover = a.flag("rollover", false);
-            db.write(|t| budgets::upsert(t, category, limit, rollover))?;
+            let rollover = db.write(|t| {
+                let rollover = a.flag("rollover", budgets::rolls_over(t, category)?);
+                budgets::upsert(t, category, limit, rollover)?;
+                Ok(rollover)
+            })?;
             Ok(json!({ "categoryId": category, "monthlyLimit": format_brl(limit), "rollover": rollover }))
         }
         "create_goal" => {
@@ -578,12 +581,10 @@ fn create_rule(conn: &Connection, a: &Args<'_>) -> Result<Value> {
         pattern: pattern.clone(),
         match_type: a.text("matchType").and_then(MatchType::parse).unwrap_or(MatchType::Contains),
         direction,
-        min_amount_cents: None,
-        max_amount_cents: None,
-        account_id: None,
         set_category_id: a.text("setCategoryId").map(String::from),
         set_description: a.text("setDescription").map(String::from),
         set_excluded: a.flag("hideFromReports", false).then_some(true),
+        ..NewRule::default()
     };
     let created = rules::create(conn, new, a.flag("applyToExisting", true))?;
     Ok(

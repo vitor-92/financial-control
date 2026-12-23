@@ -11,6 +11,7 @@ use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use zeroize::Zeroizing;
@@ -68,6 +69,13 @@ fn read_limited(path: &Path) -> Result<Vec<u8>> {
     Ok(std::fs::read(path)?)
 }
 
+/// Names whose key opens a file, so that cleaning up never touches backups made with another one
+/// (another computer, or this one before starting over). Reveals nothing about the key.
+fn key_id(key: &Key) -> String {
+    let digest = Sha256::new().chain_update(b"financas-backup-id").chain_update(key.as_slice()).finalize();
+    digest[..4].iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// Writes a new backup into `folder` and reads it back before reporting success.
 pub fn create(conn: &Connection, folder: &Path, key: &Key) -> Result<PathBuf> {
     if !folder.is_absolute() || !folder.is_dir() {
@@ -75,7 +83,7 @@ pub fn create(conn: &Connection, folder: &Path, key: &Key) -> Result<PathBuf> {
     }
     let sealed = seal(&db::export_image(conn)?, key)?;
     let stamp = now_iso().replace([':', '.'], "-");
-    let path = folder.join(format!("{PREFIX}{stamp}.{EXTENSION}"));
+    let path = folder.join(format!("{PREFIX}{stamp}-{}.{EXTENSION}", key_id(key)));
     write_atomically(&path, &sealed)?;
     let expected = db::row_counts(conn)?;
     let verified = open(&path, key).and_then(|copy| db::row_counts(&copy));
@@ -130,9 +138,15 @@ pub fn list(folder: &Path) -> Vec<BackupFile> {
     files
 }
 
-/// Deletes the oldest backups beyond `keep`. Only files with the app's own name pattern.
-pub fn prune(folder: &Path, keep: usize) {
-    for old in list(folder).into_iter().skip(keep.max(1)) {
+/// Backups in a folder that this key opens, newest first.
+fn list_own(folder: &Path, key: &Key) -> impl Iterator<Item = BackupFile> {
+    let ending = format!("-{}.{EXTENSION}", key_id(key));
+    list(folder).into_iter().filter(move |f| f.name.ends_with(&ending))
+}
+
+/// Deletes the oldest backups beyond `keep`, only among those made with this key.
+pub fn prune(folder: &Path, keep: usize, key: &Key) {
+    for old in list_own(folder, key).skip(keep.max(1)) {
         // A file that cannot be deleted now is retried after the next backup.
         let _ = std::fs::remove_file(old.path);
     }
@@ -154,11 +168,12 @@ impl Default for Schedule {
 }
 
 impl Schedule {
-    /// Whether an automatic backup is due, judged by the newest file actually in the folder.
-    pub fn is_due(&self, now: SystemTime) -> bool {
+    /// Whether an automatic backup is due, judged by the newest of our files actually in the folder.
+    pub fn is_due(&self, now: SystemTime, key: &Key) -> bool {
         let Some(folder) = self.folder.as_deref().filter(|_| self.every_days > 0) else { return false };
         let period = Duration::from_secs(u64::from(self.every_days) * 86_400);
-        let newest = list(Path::new(folder)).first().and_then(|f| std::fs::metadata(&f.path).ok()?.modified().ok());
+        let newest = list_own(Path::new(folder), key).next();
+        let newest = newest.and_then(|f| std::fs::metadata(&f.path).ok()?.modified().ok());
         newest.is_none_or(|at| now.duration_since(at).is_ok_and(|age| age >= period))
     }
 }
@@ -227,18 +242,19 @@ mod tests {
     #[test]
     fn prune_keeps_the_newest_and_never_touches_other_files() {
         let dir = tempfile::tempdir().unwrap();
-        for name in ["financas-2026-01.orcabackup", "financas-2026-02.orcabackup", "financas-2026-03.orcabackup"] {
-            std::fs::write(dir.path().join(name), "x").unwrap();
+        let (ours, theirs) = (key_id(&key(1)), key_id(&key(2)));
+        let name = |month: u8, id: &str| format!("financas-2026-0{month}-{id}.orcabackup");
+        let others =
+            ["fotos.zip".into(), "outro.orcabackup".into(), "financas-2020.orcabackup".into(), name(0, &theirs)];
+        for file in (1..=3).map(|m| name(m, &ours)).chain(others.clone()) {
+            std::fs::write(dir.path().join(file), "x").unwrap();
         }
-        for other in ["fotos.zip", "outro.orcabackup", "financas-notas.txt"] {
-            std::fs::write(dir.path().join(other), "x").unwrap();
-        }
-        prune(dir.path(), 2);
-        let names: Vec<_> = list(dir.path()).into_iter().map(|f| f.name).collect();
-        assert_eq!(names, ["financas-2026-03.orcabackup", "financas-2026-02.orcabackup"]);
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 5);
-        prune(dir.path(), 0);
-        assert_eq!(list(dir.path()).len(), 1);
+        prune(dir.path(), 2, &key(1));
+        let names: Vec<_> = list_own(dir.path(), &key(1)).map(|f| f.name).collect();
+        assert_eq!(names, [name(3, &ours), name(2, &ours)]);
+        prune(dir.path(), 0, &key(1));
+        assert_eq!(list_own(dir.path(), &key(1)).count(), 1);
+        assert!(others.iter().all(|f| dir.path().join(f).exists()));
     }
 
     #[test]
@@ -246,12 +262,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let daily = Schedule { folder: Some(dir.path().display().to_string()), ..Schedule::default() };
         let now = SystemTime::now();
-        assert!(daily.is_due(now));
+        assert!(daily.is_due(now, &key(1)));
         sample().read(|c| create(c, dir.path(), &key(1))).unwrap();
-        assert!(!daily.is_due(now));
-        assert!(daily.is_due(now + Duration::from_secs(2 * 86_400)));
-        assert!(!Schedule { every_days: 0, ..daily }.is_due(now));
-        assert!(!Schedule::default().is_due(now));
+        assert!(!daily.is_due(now, &key(1)));
+        assert!(daily.is_due(now + Duration::from_secs(2 * 86_400), &key(1)));
+        assert!(!Schedule { every_days: 0, ..daily }.is_due(now, &key(1)));
+        assert!(!Schedule::default().is_due(now, &key(1)));
     }
 
     #[test]

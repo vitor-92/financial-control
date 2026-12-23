@@ -23,6 +23,9 @@ const OWNER_LIFETIME: Duration = Duration::from_secs(10 * 60);
 const MAX_REMEMBERED: usize = 50_000;
 const REQUESTS_PER_MINUTE: u32 = 240;
 const MAX_REQUEST: usize = 8 * 1024;
+/// Together they bound the memory in use: a page of transactions is far below 8 MiB.
+const MAX_RESPONSE: usize = 8 * 1024 * 1024;
+const PARALLEL_REQUESTS: usize = 8;
 
 pub struct Config {
     pub client_id: String,
@@ -68,6 +71,7 @@ struct Gateway {
     /// Item or account id → user.
     owners: Recent<String>,
     requests: Recent<u32>,
+    slots: tokio::sync::Semaphore,
 }
 
 type Shared = Arc<Gateway>;
@@ -103,6 +107,7 @@ pub fn router(config: Config) -> Router {
         key: tokio::sync::Mutex::new(None),
         owners: Recent::new(),
         requests: Recent::new(),
+        slots: tokio::sync::Semaphore::new(PARALLEL_REQUESTS),
     });
     Router::new()
         .route("/connectors", get(connectors))
@@ -161,6 +166,17 @@ impl IntoResponse for Answer {
     }
 }
 
+async fn read_limited(mut response: reqwest::Response) -> Result<axum::body::Bytes, Failure> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| UPSTREAM)? {
+        if body.len() + chunk.len() > MAX_RESPONSE {
+            return Err(UPSTREAM);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body.into())
+}
+
 impl Gateway {
     async fn api_key(&self) -> Result<String, Failure> {
         let mut key = self.key.lock().await;
@@ -191,6 +207,7 @@ impl Gateway {
         query: &[(&str, &str)],
         body: Option<&Value>,
     ) -> Result<Answer, Failure> {
+        let _slot = self.slots.acquire().await.map_err(|_| UPSTREAM)?;
         for attempt in 0..2 {
             let key = self.api_key().await?;
             let url = format!("{}{path}", self.config.upstream);
@@ -208,7 +225,7 @@ impl Gateway {
                 // Our credentials' problem, not the user's.
                 return Err(UPSTREAM);
             }
-            return Ok(Answer { status, body: response.bytes().await.map_err(|_| UPSTREAM)? });
+            return Ok(Answer { status, body: read_limited(response).await? });
         }
         Err(UPSTREAM)
     }
@@ -224,8 +241,11 @@ impl Gateway {
     /// The item, if it belongs to the user. Someone else's looks the same as a missing one.
     async fn own_item(&self, user: &str, id: &str) -> Result<Answer, Failure> {
         let answer = self.ask(Method::GET, &format!("/items/{}", safe_id(id)?), &[], None).await?;
-        if answer.status == StatusCode::NOT_FOUND || !answer.status.is_success() {
-            return Ok(answer);
+        if answer.status.is_client_error() {
+            return Err(NOT_FOUND);
+        }
+        if !answer.status.is_success() {
+            return Err(UPSTREAM);
         }
         if answer.json()?["clientUserId"] != user {
             return Err(NOT_FOUND);
@@ -238,7 +258,7 @@ impl Gateway {
         if let Some(owner) = self.known_owner(safe_id(id)?) {
             return if owner == user { Ok(()) } else { Err(NOT_FOUND) };
         }
-        if self.own_item(user, id).await?.status.is_success() { Ok(()) } else { Err(NOT_FOUND) }
+        self.own_item(user, id).await.map(drop)
     }
 
     async fn check_account(&self, user: &str, id: &str) -> Result<(), Failure> {
@@ -435,6 +455,8 @@ mod tests {
         for path in ["/items/item-bia", "/accounts?itemId=item-bia", "/v2/transactions?accountId=acc-bia"] {
             assert_eq!(s.get("ana", path).await.0, 404, "{path}");
         }
+        // Nor can they tell someone else's from one that does not exist.
+        assert_eq!(s.get("ana", "/items/item-bia").await, s.get("ana", "/items/nenhuma").await);
         // Also after the other user's ownership is remembered.
         assert_eq!(s.get("bia", "/v2/transactions?accountId=acc-bia").await.0, 200);
         assert_eq!(s.get("ana", "/v2/transactions?accountId=acc-bia").await.0, 404);

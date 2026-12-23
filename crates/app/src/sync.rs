@@ -96,7 +96,10 @@ fn sync_items(db: &Db, bank: &dyn BankData, only: Option<&[String]>, report: &mu
                 Err(e) if known.is_empty() => return Err(e),
                 Err(_) => report.log.push(format!("ℹ Sincronizando as {} conexões já conhecidas.", known.len())),
             }
-            listed.iter().map(|i| i.id.clone()).chain(known).collect()
+            // Disconnected here while Pluggy could not be told: still listed there, but unwanted.
+            let removed = db.read(settings::removed_connections)?;
+            let listed = listed.iter().map(|i| i.id.clone()).filter(|id| !removed.contains(id));
+            listed.chain(known).collect()
         }
     };
     let mut seen = HashSet::new();
@@ -253,6 +256,7 @@ fn save_transactions(
             category_id: old.category_id.clone(),
             category_source: old.category_source,
             is_excluded: old.is_excluded,
+            excluded_by_user: old.excluded_by_user,
             needs_review: old.needs_review,
             notes: old.notes.clone(),
             import_format: old.import_format,
@@ -336,6 +340,20 @@ mod tests {
             transactions,
             ..FakeBank::default()
         }
+    }
+
+    #[test]
+    fn a_disconnected_bank_does_not_come_back() {
+        let db = Db::in_memory().unwrap();
+        let bank = one_account(vec![tx(json!({}))]);
+        run(&db, &bank);
+        db.write(|t| accounts::remove_connection(t, "item-1", false)).unwrap();
+        assert_eq!(run(&db, &bank).connections_synced, 0);
+        assert!(get(&db, "tx-1").is_none());
+        // Asked for by name (connecting again) it does.
+        sync(&db, &bank, Trigger::Connect, Some(&["item-1".into()])).unwrap();
+        assert_eq!(run(&db, &bank).connections_synced, 1);
+        assert!(get(&db, "tx-1").is_some());
     }
 
     #[test]

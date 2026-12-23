@@ -34,7 +34,7 @@ export function GoalsPage() {
         }
       />
       <ConsolidatedNotice scope={scope} what="Metas" />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {goals.length === 0 ? <EmptyState title="Nenhuma meta ainda">Comece por uma reserva de emergência: 3 a 6 meses do seu custo fixo.</EmptyState> : null}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {goals.map((g) => (

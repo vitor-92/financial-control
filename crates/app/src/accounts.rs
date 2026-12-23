@@ -1,6 +1,7 @@
 use crate::db::{new_id, touch};
 use crate::error::{Result, invalid};
 use crate::models::{Account, AccountType, Connection, SyncRun, all, first};
+use crate::settings;
 use crate::validate;
 use finance_core::money::Cents;
 use rusqlite::{Connection as Sqlite, params};
@@ -90,7 +91,11 @@ pub fn rename_connection(conn: &Sqlite, id: &str, name: &str) -> Result<()> {
 }
 
 /// Removes the connection with its accounts and transactions.
-pub fn remove_connection(conn: &Sqlite, id: &str) -> Result<()> {
+/// `revoked`: whether Pluggy already knows. If not, syncing must not bring it back.
+pub fn remove_connection(conn: &Sqlite, id: &str, revoked: bool) -> Result<()> {
+    if !revoked {
+        settings::add_removed_connection(conn, id)?;
+    }
     found(conn.execute("DELETE FROM connections WHERE id = ?1", [id])?, "Conexão não encontrada.")
 }
 

@@ -221,7 +221,7 @@ pub fn set_notes(conn: &Connection, id: &str, notes: &str) -> Result<()> {
 }
 
 pub fn set_excluded(conn: &Connection, id: &str, excluded: bool) -> Result<()> {
-    found(touch(conn, "transactions", id, "is_excluded = ?2", &[&excluded])?, MISSING)
+    found(touch(conn, "transactions", id, "is_excluded = ?2, excluded_by_user = 1", &[&excluded])?, MISSING)
 }
 
 const MISSING: &str = "Transação não encontrada.";

@@ -16,7 +16,7 @@ export function BankSettings({ bank }: { bank: Screens["settings"]["bank"] }) {
     <Card>
       <CardTitle hint="Traz seus lançamentos dos bancos pela Pluggy, com a sua autorização">Open Finance</CardTitle>
       <div className="mb-4">{bank.mode ? <StatusPill tone="good" label={`Configurado · ${bank.hint}`} /> : <StatusPill tone="neutral" label="Não configurado: o app funciona só com contas manuais" />}</div>
-      <form className="grid gap-3" onSubmit={submit((fields) => run("bank_configure", fields))}>
+      <form className="grid grid-cols-1 gap-3" onSubmit={submit((fields) => run("bank_configure", fields))}>
         <Field label="Como conectar">
           <select name="mode" className={inputClass} value={mode} onChange={(e) => setMode(e.target.value === "direct" ? "direct" : "gateway")}>
             <option value="gateway">Pelo servidor do Finanças (código de acesso)</option>
@@ -75,7 +75,7 @@ export function AssistantSettings({ assistant }: { assistant: Screens["settings"
     <Card>
       <CardTitle hint="Entende pedidos como “todas as saídas de R$ 2.600 são financiamento”">Assistente de categorização</CardTitle>
       <p className="mb-4 text-sm text-ink-2">Só o texto que você digita e a lista de categorias vão para o Claude. Seus lançamentos não.</p>
-      <form className="grid gap-3" onSubmit={submit((fields) => run("assistant_configure", fields))}>
+      <form className="grid grid-cols-1 gap-3" onSubmit={submit((fields) => run("assistant_configure", fields))}>
         <Field label="Usar">
           <select name="provider" className={inputClass} value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
             <option value="claudeCode">Claude Code instalado neste computador (sua assinatura)</option>
@@ -130,7 +130,13 @@ export function DemoSettings() {
     <Card>
       <CardTitle hint="Contas e lançamentos inventados, marcados como “exemplo”">Dados de exemplo</CardTitle>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="danger" disabled={pending} onClick={() => exec(() => run("demo_clear"))}>
+        <Button
+          variant="danger"
+          disabled={pending}
+          onClick={async () => {
+            if (await ask("Apagar os dados de exemplo? O que você lançou ou importou nas contas de exemplo continua.", "Apagar")) exec(() => run("demo_clear"));
+          }}
+        >
           Apagar dados de exemplo
         </Button>
         <Feedback feedback={feedback} />

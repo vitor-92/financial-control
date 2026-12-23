@@ -82,7 +82,7 @@ export function NewCategoryForm({ groups }: { groups: GroupOption[] }) {
   const { pending, feedback, submit } = useAction();
   return (
     <form
-      className="grid gap-3"
+      className="grid grid-cols-1 gap-3"
       onSubmit={submit(createCategoryAction)}
     >
       <Field label="Nome">

@@ -11,14 +11,23 @@ use finance_core::rules::RuleSet;
 use rusqlite::{Connection, params};
 
 pub fn clear(conn: &Connection) -> Result<()> {
-    for table in ["transactions", "goal_contributions", "goals", "budgets", "rules", "accounts"] {
+    for table in ["transactions", "goal_contributions", "budgets", "rules"] {
         conn.execute(&format!("DELETE FROM {table} WHERE id LIKE 'demo-%'"), [])?;
+    }
+    // What the user added to a sample account or goal is real, so its owner stays.
+    for (table, entries, owner) in
+        [("goals", "goal_contributions", "goal_id"), ("accounts", "transactions", "account_id")]
+    {
+        conn.execute(
+            &format!("DELETE FROM {table} WHERE id LIKE 'demo-%' AND id NOT IN (SELECT {owner} FROM {entries})"),
+            [],
+        )?;
     }
     Ok(())
 }
 
 pub fn exists(conn: &Connection) -> Result<bool> {
-    Ok(conn.query_row("SELECT EXISTS (SELECT 1 FROM accounts WHERE id LIKE 'demo-%')", [], |r| r.get(0))?)
+    Ok(conn.query_row("SELECT EXISTS (SELECT 1 FROM transactions WHERE id LIKE 'demo-%')", [], |r| r.get(0))?)
 }
 
 /// Small deterministic generator (SplitMix64).
@@ -101,7 +110,7 @@ pub fn seed(conn: &Connection, today: &str) -> Result<()> {
         ("demo-savings", "INVESTMENT", "Reserva de emergência (exemplo)", 14_250_00, None),
     ] {
         conn.execute(
-            "INSERT INTO accounts (id, source, type, name, balance_cents, credit_limit_cents)
+            "INSERT OR IGNORE INTO accounts (id, source, type, name, balance_cents, credit_limit_cents)
              VALUES (?1, 'manual', ?2, ?3, ?4, ?5)",
             params![id, kind, name, balance, limit],
         )?;
@@ -158,6 +167,7 @@ pub fn seed(conn: &Connection, today: &str) -> Result<()> {
             category_id: None,
             category_source: CategorySource::Default,
             is_excluded: false,
+            excluded_by_user: false,
             installment_number: None,
             total_installments: None,
             notes: None,
@@ -217,7 +227,7 @@ pub fn seed(conn: &Connection, today: &str) -> Result<()> {
         ("demo-g3", "Trocar de notebook", "laptop", "#a855f7", 9_000_00, None, None, 3, (200_00, 500_00)),
     ] {
         conn.execute(
-            "INSERT INTO goals (id, name, icon, color, target_cents, target_date, linked_account_id, priority)
+            "INSERT OR IGNORE INTO goals (id, name, icon, color, target_cents, target_date, linked_account_id, priority)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![id, name, icon, color, cents, date, account, priority],
         )?;

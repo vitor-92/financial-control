@@ -36,6 +36,8 @@ pub fn list(conn: &Connection) -> Result<Vec<RuleView>> {
 #[derive(Debug, Clone)]
 pub struct NewRule {
     pub name: String,
+    /// The lowest number wins when several rules match.
+    pub priority: i64,
     pub pattern: String,
     pub match_type: MatchType,
     pub direction: Direction,
@@ -51,6 +53,7 @@ impl Default for NewRule {
     fn default() -> Self {
         Self {
             name: String::new(),
+            priority: 100,
             pattern: String::new(),
             match_type: MatchType::Contains,
             direction: Direction::Any,
@@ -93,8 +96,8 @@ pub fn create(conn: &Connection, input: NewRule, apply_to_existing: bool) -> Res
     let id = new_id();
     conn.execute(
         "INSERT INTO rules (id, name, pattern, match_type, direction, min_amount_cents, max_amount_cents, account_id,
-                            set_category_id, set_description, set_excluded)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                            set_category_id, set_description, set_excluded, priority)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             id,
             name,
@@ -106,7 +109,8 @@ pub fn create(conn: &Connection, input: NewRule, apply_to_existing: bool) -> Res
             input.account_id,
             input.set_category_id,
             description,
-            input.set_excluded
+            input.set_excluded,
+            input.priority
         ],
     )?;
     let changed = if apply_to_existing { reapply_rules(conn, Some(&id))? } else { 0 };

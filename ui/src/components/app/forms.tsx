@@ -16,7 +16,7 @@ import { useAction } from "./use-action";
 function ActionForm({ action, children, label, className }: { action: (fields: FormData) => Promise<ActionResult>; children: ReactNode; label: string; className?: string }) {
   const { pending, feedback, submit } = useAction();
   return (
-    <form className={className ?? "grid gap-3"} onSubmit={submit(action)}>
+    <form className={className ?? "grid grid-cols-1 gap-3"} onSubmit={submit(action)}>
       {children}
       <div className="flex items-center gap-3">
         <Button type="submit" variant="primary" disabled={pending}>
@@ -116,7 +116,8 @@ export function DeleteButton({ kind, id, label = "Remover" }: { kind: "budget" |
       className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-critical-ink"
       title={label}
       onClick={async () => {
-        if (kind === "archiveGoal" || (await ask(`${label}?`, "Remover"))) exec(() => fn(id));
+        const goal = kind === "archiveGoal";
+        if (await ask(goal ? "Arquivar esta meta? Ela sai da lista junto com o histórico de aportes." : `${label}?`, goal ? "Arquivar" : "Remover")) exec(() => fn(id));
       }}
     >
       <Trash2 size={16} aria-hidden />

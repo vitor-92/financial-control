@@ -122,6 +122,8 @@ pub fn apply(conn: &Connection, command: &Command) -> Result<Applied> {
         let filter = &command.filter;
         let rule = NewRule {
             name: filter.rule_name(&category.name),
+            // The latest explicit request, usually more specific than the rules already there.
+            priority: 50,
             pattern: filter.text.clone().unwrap_or_default(),
             match_type: filter.match_type,
             direction: filter.direction,
@@ -223,6 +225,25 @@ mod tests {
 
         pull(&db, vec![pix("fin-3", "2026-06-10", -2600.0)]);
         assert_eq!(category(&db, "fin-3"), ("dividas".into(), "rule".into()));
+    }
+
+    #[test]
+    fn a_new_request_wins_over_the_rules_already_there() {
+        let db = setup();
+        // Many, because equal priorities are decided by the random id.
+        for _ in 0..20 {
+            let broad = NewRule {
+                name: "pix".into(),
+                pattern: "pix".into(),
+                set_category_id: Some("lazer".into()),
+                ..NewRule::default()
+            };
+            db.write(|t| rules::create(t, broad, false)).unwrap();
+        }
+        let plan = db.read(|c| plan(c, &answer(json!({})))).unwrap();
+        db.write(|t| apply(t, &plan.command)).unwrap();
+        pull(&db, vec![pix("fin-3", "2026-06-10", -2600.0)]);
+        assert_eq!(category(&db, "fin-3").0, "dividas");
     }
 
     #[test]

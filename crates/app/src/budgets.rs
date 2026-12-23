@@ -3,7 +3,7 @@ use crate::categories::must_exist;
 use crate::clock::now_iso;
 use crate::db::new_id;
 use crate::error::{Result, invalid};
-use crate::models::{Budget, Category, all};
+use crate::models::{Budget, Category, all, first};
 use crate::transactions::for_reports;
 use crate::validate;
 use finance_core::budgets::{BudgetInput, BudgetStatus, budget_status, carryover, suggest_budget};
@@ -80,6 +80,11 @@ pub fn list(conn: &Connection, month: &str, today: &str) -> Result<Vec<BudgetVie
             BudgetView { budget, category, spent_cents, carryover_cents, status }
         })
         .collect())
+}
+
+pub fn rolls_over(conn: &Connection, category_id: &str) -> Result<bool> {
+    let current = first(conn, "SELECT rollover FROM budgets WHERE category_id = ?1", [category_id], |r| r.get(0))?;
+    Ok(current.unwrap_or(false))
 }
 
 pub fn upsert(conn: &Connection, category_id: &str, amount: Cents, rollover: bool) -> Result<()> {

@@ -211,7 +211,7 @@ function BankList({ catalog, query, onChoose }: { catalog: BankCatalog; query: s
           <h3 id={`sec-${g.section}`} className="mb-2 text-xs font-semibold tracking-wide text-ink-2 uppercase">
             {g.label}
           </h3>
-          <ul className={cn("grid gap-2", g.section === "recomendado" ? "grid-cols-1" : "sm:grid-cols-2")}>
+          <ul className={cn("grid grid-cols-1 gap-2", g.section === "recomendado" ? "grid-cols-1" : "sm:grid-cols-2")}>
             {g.banks.map((b) => {
               const offline = b.health === "OFFLINE";
               const already = connectedIds.has(b.id);
