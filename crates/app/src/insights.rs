@@ -9,6 +9,7 @@ use crate::categories;
 use crate::error::Result;
 use crate::goals::{self, GoalView, planned_monthly_savings};
 use crate::models::{AccountType, Category};
+use crate::scope::brand;
 use crate::settings;
 use crate::transactions::{count_needs_review, for_reports};
 use finance_core::cashflow::{
@@ -16,6 +17,8 @@ use finance_core::cashflow::{
 };
 use finance_core::categories::{CARD_BILL, Group, Kind};
 use finance_core::dates::{add_months, month_of, month_range, months_between};
+use finance_core::goals::months_to_target;
+use finance_core::institutions::Branding;
 use finance_core::money::{Cents, round_half_up};
 use finance_core::planner::{
     GroupSpending, Reserve, SafeToSpend, SafeToSpendInput, SplitAnalysis, analyze_split, emergency_reserve,
@@ -84,6 +87,7 @@ pub fn category_breakdown(conn: &Connection, month: &str, ids: AccountIds<'_>) -
 pub struct AccountFlow {
     #[serde(flatten)]
     pub row: AccountRow,
+    pub brand: Option<Branding>,
     pub summary: Summary,
 }
 
@@ -93,7 +97,11 @@ pub fn account_breakdown(conn: &Connection, month: &str, ids: AccountIds<'_>) ->
     Ok(accounts::list(conn, false)?
         .into_iter()
         .filter(|row| in_scope(ids, &row.account.id))
-        .map(|row| AccountFlow { summary: summarize(txs.iter().filter(|t| t.account_id == row.account.id)), row })
+        .map(|row| AccountFlow {
+            brand: row.connection.as_ref().map(brand),
+            summary: summarize(txs.iter().filter(|t| t.account_id == row.account.id)),
+            row,
+        })
         .collect())
 }
 
@@ -130,17 +138,26 @@ pub struct Planning {
     pub unseen_card_cents: Cents,
     pub average_income_cents: Cents,
     pub expected_income_setting_cents: Cents,
+    /// Spending on wants above its share of the split.
+    pub lifestyle_excess_cents: Cents,
+    /// What is left of the average income after needs and wants.
+    pub monthly_savings_cents: Cents,
+    /// Months to build the ideal reserve saving that, with a conservative yield.
+    pub months_to_reserve: Option<u32>,
 }
+
+/// About 100% of the CDI, a month.
+const RESERVE_YIELD: f64 = 0.008;
 
 /// 50/30/20 over the last 3 closed months, which is a stabler picture than the current one.
 pub fn planning(conn: &Connection, month: &str, today: &str) -> Result<Planning> {
     let txs = in_months(conn, &add_months(month, -3), &add_months(month, -1), None)?;
     let monthly = |group| average(spending_of_group(&txs, group), 3);
-    let essential = monthly(Group::Essencial);
+    let (essential, lifestyle) = (monthly(Group::Essencial), monthly(Group::Estilo));
     let average_income_cents = average(summarize(&txs).income_cents, 3);
     let split = analyze_split(
         average_income_cents,
-        GroupSpending { essencial: essential, estilo: monthly(Group::Estilo), financeiro: monthly(Group::Financeiro) },
+        GroupSpending { essencial: essential, estilo: lifestyle, financeiro: monthly(Group::Financeiro) },
         settings::split_target(conn)?,
     );
 
@@ -168,12 +185,18 @@ pub fn planning(conn: &Connection, month: &str, today: &str) -> Result<Planning>
         .filter(|t| t.category_id.as_deref() == Some(CARD_BILL) && !t.is_excluded)
         .map(|t| t.amount_cents)
         .sum();
+    let reserve = emergency_reserve(essential, fixed_monthly_cents);
+    let monthly_savings_cents = (average_income_cents - essential - lifestyle).max(0);
+    let excess = split.lines.iter().find(|l| l.group == Group::Estilo).map_or(0, |l| l.delta_cents.max(0));
     Ok(Planning {
+        lifestyle_excess_cents: excess,
+        monthly_savings_cents,
+        months_to_reserve: months_to_target(reserve.target_cents, monthly_savings_cents, RESERVE_YIELD),
         split,
         safe,
         upcoming,
         fixed_monthly_cents,
-        reserve: emergency_reserve(essential, fixed_monthly_cents),
+        reserve,
         unseen_card_cents: if has_card { 0 } else { -average(bills_paid, 3) },
         average_income_cents,
         expected_income_setting_cents: settings::expected_income(conn)?,

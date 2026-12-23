@@ -87,6 +87,18 @@ pub fn goal_progress(input: &GoalInput<'_>) -> GoalProgress {
     }
 }
 
+/// Months to reach `target` from zero saving `monthly`, with a monthly yield (0.008 is about 100%
+/// of the CDI). `None` when it is never reached within 100 years.
+pub fn months_to_target(target: Cents, monthly: Cents, monthly_yield: f64) -> Option<u32> {
+    let mut balance = 0.0;
+    (0..=1200).find(|month| {
+        if *month > 0 {
+            balance = balance * (1.0 + monthly_yield) + monthly as f64;
+        }
+        balance >= target as f64
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +151,13 @@ mod tests {
         };
         assert_eq!(goal_progress(&input(Some("2026-06-01"))).required_monthly_cents, Some(600));
         assert_eq!(goal_progress(&input(None)).required_monthly_cents, None);
+    }
+
+    #[test]
+    fn simulates_saving_with_a_yield() {
+        assert_eq!(months_to_target(24_000_00, 1_000_00, 0.0), Some(24));
+        assert!(months_to_target(24_000_00, 1_000_00, 0.01).unwrap() < 24);
+        assert_eq!(months_to_target(0, 0, 0.0), Some(0));
+        assert_eq!(months_to_target(1_00, 0, 0.008), None);
     }
 }
