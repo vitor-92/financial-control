@@ -17,7 +17,7 @@ const MIGRATIONS_DIR = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "dr
  *
  * Use `":memory:"` in tests for an isolated, fully-migrated database.
  */
-export function openDatabase(file: string = databasePath()): DB {
+export function openDatabase(file: string = databasePath()) {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");

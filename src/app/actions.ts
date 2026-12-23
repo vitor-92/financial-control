@@ -45,7 +45,7 @@ const str = (fd: FormData, k: string) => {
 
 // --- Sync -------------------------------------------------------------------
 export async function syncNowAction(): Promise<ActionResult> {
-  if (!isPluggyConfigured()) return { ok: false, error: "Configure PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET no .env." };
+  if (!isPluggyConfigured()) return { ok: false, error: "Open Finance indisponível neste perfil." };
   return run(async () => {
     const r = await syncAll(db(), pluggy(), { trigger: "manual" });
     if (r.status === "error") throw new Error(r.log.at(-1) ?? "Falha na sincronização");
@@ -54,7 +54,7 @@ export async function syncNowAction(): Promise<ActionResult> {
 }
 
 export async function syncConnectionAction(connectionId: string): Promise<ActionResult> {
-  if (!isPluggyConfigured()) return { ok: false, error: "Configure PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET no .env." };
+  if (!isPluggyConfigured()) return { ok: false, error: "Open Finance indisponível neste perfil." };
   return run(async () => {
     const r = await syncAll(db(), pluggy(), { trigger: "manual", itemIds: [connectionId] });
     if (r.status === "error") throw new Error(r.log.at(-1) ?? "Falha na sincronização");
@@ -140,7 +140,7 @@ export async function reapplyRulesAction(): Promise<ActionResult> {
 
 // --- Categorization assistant & categories -----------------------------------
 export async function interpretCategorizationAction(instruction: string): Promise<{ ok: true; plan: CategorizationPlan } | { ok: false; error: string }> {
-  if (!isAssistantConfigured()) return { ok: false, error: "Assistente desativado: defina ANTHROPIC_API_KEY no .env e reinicie o app." };
+  if (!isAssistantConfigured()) return { ok: false, error: "Assistente remoto indisponível neste perfil." };
   try {
     return await interpretCategorization(db(), instruction, claudeInterpreter());
   } catch (err) {

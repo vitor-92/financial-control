@@ -1,6 +1,7 @@
 import "dotenv/config";
 import path from "node:path";
 import { z } from "zod";
+import { remotePolicy } from "./remote-policy";
 
 /**
  * Single source of truth for configuration. Every module reads env through
@@ -32,7 +33,20 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (!cached) {
-    const parsed = schema.safeParse(process.env);
+    const remote = remotePolicy();
+    const parsed = schema.safeParse({
+      DATABASE_PATH: process.env.DATABASE_PATH,
+      ...(remote.pluggy && {
+        PLUGGY_CLIENT_ID: process.env.PLUGGY_CLIENT_ID || undefined,
+        PLUGGY_CLIENT_SECRET: process.env.PLUGGY_CLIENT_SECRET || undefined,
+        PLUGGY_API_URL: process.env.PLUGGY_API_URL || undefined,
+        PLUGGY_INCLUDE_SANDBOX: process.env.PLUGGY_INCLUDE_SANDBOX || undefined,
+      }),
+      ...(remote.anthropic && {
+        ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
+        ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL || undefined,
+      }),
+    });
     if (!parsed.success) {
       throw new Error(`Invalid environment configuration:\n${z.prettifyError(parsed.error)}`);
     }
@@ -50,7 +64,7 @@ export function pluggyCredentials(): { clientId: string; clientSecret: string } 
   const { PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET } = env();
   if (!PLUGGY_CLIENT_ID || !PLUGGY_CLIENT_SECRET) {
     throw new Error(
-      "Pluggy credentials missing. Set PLUGGY_CLIENT_ID and PLUGGY_CLIENT_SECRET in .env " +
+      "Pluggy desativado. Para ativar no modo web, use FINANCE_ENABLE_PLUGGY=true, PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET no .env " +
         "(get them at https://dashboard.pluggy.ai → Applications).",
     );
   }

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ManualTransactionForm } from "@/components/app/forms";
 import { CategorizationAssistant } from "@/components/app/categorization-assistant";
+import { StatementTransfer } from "@/components/app/statement-transfer";
 import { TransactionsTable } from "@/components/app/transactions-table";
 import { MonthPicker, resolveMonth } from "@/components/layout/month-picker";
 import { Money } from "@/components/ui/money";
-import { Button, EmptyState, inputClass, PageHeader } from "@/components/ui/primitives";
+import { Button, Card, EmptyState, inputClass, PageHeader } from "@/components/ui/primitives";
+import { today } from "@/core/dates";
 import { intersectAccounts } from "@/core/scope";
 import { db } from "@/db/client";
 import { isAssistantConfigured } from "@/lib/env";
@@ -24,6 +27,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const scope = await currentScope();
   const reviewOnly = one(sp.revisar) === "1";
   const month = resolveMonth(sp.m);
+  const currentDate = today();
   const search = one(sp.q);
   const categoryId = one(sp.categoria);
   const accountId = one(sp.conta);
@@ -51,6 +55,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     ...tree.institutions.map((i) => ({ label: i.brand.label, accounts: i.accounts.filter((a) => inScope(a.id)) })),
     { label: "Contas manuais", accounts: tree.manual.filter((a) => inScope(a.id)) },
   ].filter((g) => g.accounts.length);
+  const statementAccounts = [
+    ...tree.manual.filter((a) => inScope(a.id)).map((a) => ({ id: a.id, name: a.label, manual: true })),
+    ...tree.institutions.flatMap((institution) => institution.accounts.filter((a) => inScope(a.id))
+      .map((a) => ({ id: a.id, name: `${institution.brand.label} ? ${a.label}`, manual: false }))),
+  ];
+  const manualAccounts = tree.manual.filter((a) => inScope(a.id) && (!accountId || a.id === accountId));
   const scopeAccountCount = groups.reduce((s, g) => s + g.accounts.length, 0);
   const filtersActive = Boolean(search || categoryId || accountId || direction);
   const keep = (extra: Record<string, string>) => new URLSearchParams({ ...(reviewOnly ? { revisar: "1" } : { m: month }), ...extra }).toString();
@@ -68,7 +78,23 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         actions={!reviewOnly ? <MonthPicker month={month} basePath="/transacoes" /> : <Link href="/transacoes" className="text-sm text-brand">Ver todas</Link>}
       />
 
-      {!reviewOnly ? <CategorizationAssistant enabled={isAssistantConfigured()} /> : null}
+      {!reviewOnly && isAssistantConfigured() ? <CategorizationAssistant enabled /> : null}
+      {!reviewOnly ? <StatementTransfer accounts={statementAccounts} /> : null}
+
+      {!reviewOnly && manualAccounts.length > 0 ? (
+        <Card className="mb-4">
+          <details>
+            <summary className="cursor-pointer font-medium">Lançamento manual</summary>
+            <div className="mt-3">
+              <ManualTransactionForm
+                accounts={manualAccounts.map((account) => ({ id: account.id, name: account.label }))}
+                categories={categories}
+                date={currentDate.startsWith(month) ? currentDate : month + "-01"}
+              />
+            </div>
+          </details>
+        </Card>
+      ) : null}
 
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         {!reviewOnly ? <input type="hidden" name="m" value={month} /> : <input type="hidden" name="revisar" value="1" />}

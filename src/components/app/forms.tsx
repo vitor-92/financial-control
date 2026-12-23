@@ -3,7 +3,7 @@
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
-  addContributionAction, archiveGoalAction, createGoalAction, createManualAccountAction, createRuleAction,
+  addContributionAction, archiveGoalAction, createGoalAction, createManualAccountAction, createManualTransactionAction, createRuleAction,
   deleteBudgetAction, deleteGoalAction, deleteRuleAction, disconnectAction, quickBudgetAction,
   reapplyRulesAction, setExpectedIncomeAction, toggleAccountHiddenAction, toggleRuleAction, upsertBudgetAction,
   type ActionResult,
@@ -37,6 +37,39 @@ function ActionForm({ action, children, submit, className }: { action: (fd: Form
 }
 
 type Opt = { id: string; name: string };
+
+export function ManualTransactionForm({ accounts, categories, date }: { accounts: Opt[]; categories: Opt[]; date: string }) {
+  return (
+    <ActionForm action={createManualTransactionAction} submit="Adicionar lançamento" className="grid gap-3 sm:grid-cols-3">
+      <Field label="Conta">
+        <select name="accountId" className={inputClass} required>
+          {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Data">
+        <input name="date" type="date" defaultValue={date} className={inputClass} required />
+      </Field>
+      <Field label="Descrição">
+        <input name="description" maxLength={200} className={inputClass} required />
+      </Field>
+      <Field label="Tipo">
+        <select name="direction" className={inputClass}>
+          <option value="out">Saída</option>
+          <option value="in">Entrada</option>
+        </select>
+      </Field>
+      <Field label="Valor (R$)">
+        <input name="amount" inputMode="decimal" className={inputClass} required />
+      </Field>
+      <Field label="Categoria">
+        <select name="categoryId" className={inputClass}>
+          <option value="">Sem categoria</option>
+          {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
+      </Field>
+    </ActionForm>
+  );
+}
 
 export function BudgetForm({ categories }: { categories: Opt[] }) {
   if (categories.length === 0) {

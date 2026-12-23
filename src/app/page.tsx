@@ -25,42 +25,39 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const lastSync = lastSyncRun(db());
   const hasData = d.series.some((s) => s.incomeCents || s.expenseCents);
   const isCurrent = monthOf(today()) === month;
+  const onlineBanking = isPluggyConfigured();
 
   return (
     <>
       <PageHeader
         title={scoped ? scope.label : "Visão geral"}
-        subtitle={lastSync ? `Última sincronização: ${new Date(lastSync.startedAt).toLocaleString("pt-BR")}` : "Ainda não sincronizado"}
+        subtitle={lastSync ? `Última sincronização: ${new Date(lastSync.startedAt).toLocaleString("pt-BR")}` : "Dados deste computador"}
         actions={
           <>
             <MonthPicker month={month} basePath="/" />
-            {isPluggyConfigured() ? <SyncButton /> : null}
+            {onlineBanking ? <SyncButton /> : null}
           </>
         }
       />
 
       {!hasData ? (
         <EmptyState
-          title={scoped ? `Sem movimentações em ${scope.label}` : "Comece conectando suas instituições"}
+          title={scoped ? `Sem movimentações em ${scope.label}` : "Sem movimentações no período"}
           action={
             scoped ? (
               <ScopeButton scopeKey="all" className="text-sm font-medium text-brand">
                 Ver todas as contas
               </ScopeButton>
-            ) : isPluggyConfigured() ? (
+            ) : onlineBanking ? (
               <BankPicker includeSandbox={env().PLUGGY_INCLUDE_SANDBOX} />
             ) : (
-              <ButtonLink href="/contas">Configurar</ButtonLink>
+              <ButtonLink href="/contas">Abrir contas</ButtonLink>
             )
           }
         >
           {scoped ? (
             "Nenhuma transação desta seleção nos últimos 6 meses. Troque a visualização na barra lateral."
-          ) : (
-            <>
-              Conecte quantos bancos, cartões e corretoras quiser via Open Finance (Pluggy) — depois veja tudo junto ou uma conta por vez. Para explorar sem banco, rode <code>npm run db:seed</code>.
-            </>
-          )}
+          ) : "Crie uma conta local e adicione seus lançamentos."}
         </EmptyState>
       ) : (
         <div className="grid gap-4">

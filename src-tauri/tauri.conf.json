@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Orca Finanças",
+  "version": "0.1.0",
+  "identifier": "com.vitor92.orcafinancas",
+  "build": { "frontendDist": "../scripts/desktop/tauri-ui" },
+  "app": { "windows": [] },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "shortDescription": "Controle financeiro local"
+  }
+}

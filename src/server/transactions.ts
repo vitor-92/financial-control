@@ -147,7 +147,7 @@ export function markReviewed(db: DB, ids: string[]) {
 
 export const manualTransactionSchema = z.object({
   accountId: z.string(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: z.iso.date(),
   description: z.string().min(1).max(200),
   amountCents: z.number().int().refine((v) => v !== 0, "Valor não pode ser zero"),
   categoryId: z.string().nullable(),

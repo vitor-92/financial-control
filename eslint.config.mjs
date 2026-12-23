@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 const config = [
   ...nextVitals,
   ...nextTs,
-  { ignores: [".next/**", "node_modules/**", "drizzle/**", "data/**", "next-env.d.ts"] },
+  { ignores: [".next/**", "node_modules/**", "drizzle/**", "data/**", "dist/**", "src-tauri/target/**", "next-env.d.ts"] },
   {
     rules: {
       // Money safety: parseFloat on amounts is how cents bugs are born. Use core/money.

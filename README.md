@@ -1,10 +1,6 @@
 # Finanças
 
-Gerenciador de finanças pessoais **local-first** conectado ao **Open Finance Brasil** via
-[Pluggy](https://www.pluggy.ai/): várias instituições, orçamentos, metas, recorrências e planejamento
-50/30/20 — com um **copiloto de IA** (Claude via MCP) que trabalha sobre os mesmos números que você vê na tela.
-
-> Seus dados bancários ficam num arquivo SQLite na sua máquina. A única saída de rede é para a Pluggy.
+Gerenciador de finanças pessoais **local-first** para contas, lançamentos, orçamentos, metas, recorrências e planejamento 50/30/20. Os dados ficam no SQLite da sua máquina. A integração web com [Pluggy](https://www.pluggy.ai/) e o assistente Anthropic são opcionais e começam desativados. Veja o [guia Windows](docs/windows-offline.md) e a [política de serviços remotos](docs/local-first.md).
 
 ## Destaques
 
@@ -28,14 +24,13 @@ Gerenciador de finanças pessoais **local-first** conectado ao **Open Finance Br
 ## Começando (Docker)
 
 ```bash
-cp .env.example .env            # preencha PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET (dashboard.pluggy.ai)
 docker compose up -d --build    # http://localhost:3000
 docker compose run --rm cli db:seed   # opcional: 7 meses de dados de demonstração
 ```
 
 ### Conectando suas instituições
 
-Em **Contas → Conectar instituição**, escolha uma das opções:
+Para usar Open Finance no modo web, configure `FINANCE_ENABLE_PLUGGY=true`, `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` no `.env` e reinicie o servidor. Em **Contas → Conectar instituição**, escolha uma das opções:
 
 | Quero… | Como |
 |---|---|
@@ -68,10 +63,7 @@ Node ≥ 22: `npm ci && npm run dev` (banco em `./data/finance.db`).
 
 ## Copiloto no Claude Code
 
-O `.mcp.json` registra dois servidores:
-- **`orca-finance`** — seus dados, via `docker compose run --rm -T mcp`. Rode `docker compose --profile tools build`
-  uma vez antes (senão a primeira conexão estoura o tempo enquanto a imagem é construída).
-- **`pluggy-docs`** — documentação oficial da Pluggy, usada pelo agente de integração.
+O `.mcp.json` registra o servidor local **`orca-finance`**, via `docker compose run --rm -T mcp`. Rode `docker compose --profile tools build` antes de conectar o cliente. Quando você usa uma ferramenta, o cliente MCP recebe o resultado e pode enviá-lo ao provedor de IA que você configurou.
 
 Leituras são liberadas; qualquer escrita (regra, orçamento, meta, sync) pede sua confirmação. As tools de
 leitura aceitam `scope` (`conn:<id>`, `acc:<id>`, `manual`) — as chaves vêm de `list_accounts`.
@@ -86,7 +78,7 @@ Experimente: `/financial-review 2026-11`, `/budget-planner juntar 20 mil até de
 | Só aparecem instituições "Pluggy Bank" | plano de teste: use MeuPluggy para bancos reais |
 | App fora do ar e `docker` sem resposta | Docker Desktop/WSL caiu (ex.: atualização do WSL). Reabra o Docker Desktop; se `wsl --version` falhar, rode `wsl --update` como administrador |
 | Conexão com "Erro de login" | consentimento expirou — **Reconectar** no cartão da instituição |
-| "Categorizar com IA" desativado | defina `ANTHROPIC_API_KEY` no arquivo de ambiente e recrie o app: `docker compose up -d app` |
+| "Categorizar com IA" indisponível no modo web | defina `FINANCE_ENABLE_ANTHROPIC=true` e `ANTHROPIC_API_KEY` no `.env` e recrie o app: `docker compose up -d app` |
 
 ## Arquitetura
 
@@ -115,3 +107,7 @@ memória) e os hooks de segurança.
 
 ## Licença
 MIT
+
+## Aplicativo Windows offline
+
+Para gerar e testar o pacote portátil, veja [Finanças no Windows](docs/windows-offline.md). O guia inclui migração do banco local, backups criptografados, restauração e os cenários de validação.

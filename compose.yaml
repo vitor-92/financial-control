@@ -22,7 +22,7 @@ services:
     <<: *env
     build: { context: ., target: runner }
     image: orca-finance:latest
-    ports: ["${APP_PORT:-3000}:3000"]
+    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
     volumes: [finance-data:/app/data]
     restart: unless-stopped
     read_only: true
@@ -51,7 +51,7 @@ services:
     <<: *env
     build: { context: ., target: dev }
     profiles: [dev]
-    ports: ["${DEV_PORT:-3001}:3000"]
+    ports: ["127.0.0.1:${DEV_PORT:-3001}:3000"]
     environment:
       DATABASE_PATH: /app/data/finance.db
       WATCHPACK_POLLING: "true"

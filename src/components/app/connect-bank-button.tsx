@@ -228,7 +228,7 @@ function BankList({ catalog, query, onChoose }: { catalog: Catalog; query: strin
                     onClick={() => onChoose(b)}
                     className="flex w-full items-center gap-3 rounded-xl border border-line p-3 text-left transition hover:border-brand hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <InstitutionLogo name={b.name} imageUrl={b.imageUrl} color={b.primaryColor} size={36} />
+                    <InstitutionLogo name={b.name} imageUrl={b.imageUrl} color={b.primaryColor} size={36} loadImage />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{b.name}</span>
                       <span className="mt-0.5 flex flex-wrap gap-1">

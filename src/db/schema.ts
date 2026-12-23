@@ -100,6 +100,8 @@ export const transactions = sqliteTable(
     installmentNumber: integer("installment_number"),
     totalInstallments: integer("total_installments"),
     notes: text("notes"),
+    importFormat: text("import_format", { enum: ["csv", "ofx"] }),
+    importReference: text("import_reference"),
     ...timestamps,
   },
   (t) => [
@@ -107,6 +109,7 @@ export const transactions = sqliteTable(
     index("tx_date_idx").on(t.date),
     index("tx_category_idx").on(t.categoryId),
     index("tx_review_idx").on(t.needsReview),
+    uniqueIndex("tx_import_identity_uq").on(t.accountId, t.importFormat, t.importReference),
   ],
 );
 

@@ -2,12 +2,12 @@ import { Building2, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /**
- * Institution mark: Pluggy's logo when available, otherwise initials on the brand color.
+ * Institution mark: initials or an image from an explicitly opened bank picker.
  * Decorative — always rendered next to the institution's name, so alt is empty.
  */
-export function InstitutionLogo({ name, imageUrl, color, size = 28, manual = false, className }: { name: string; imageUrl?: string | null; color?: string | null; size?: number; manual?: boolean; className?: string }) {
+export function InstitutionLogo({ name, imageUrl, color, size = 28, manual = false, className, loadImage = false }: { name: string; imageUrl?: string | null; color?: string | null; size?: number; manual?: boolean; className?: string; loadImage?: boolean }) {
   const box = { width: size, height: size };
-  if (imageUrl) {
+  if (loadImage && imageUrl) {
     // eslint-disable-next-line @next/next/no-img-element -- remote logos from Pluggy's CDN, tiny and already optimized
     return <img src={imageUrl} alt="" style={box} className={cn("shrink-0 rounded-lg bg-white object-contain", className)} />;
   }

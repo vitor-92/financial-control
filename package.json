@@ -2,7 +2,7 @@
   "name": "orca-financial-control",
   "version": "0.1.0",
   "private": true,
-  "description": "Gerenciador de gastos local conectado ao Open Finance via Pluggy, com orçamentos, metas e um copiloto financeiro baseado em agentes.",
+  "description": "Gerenciador de gastos local conectado ao Open Finance via Pluggy, com orÃ§amentos, metas e um copiloto financeiro baseado em agentes.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -28,13 +28,16 @@
     "docker:up": "docker compose up -d --build",
     "docker:seed": "docker compose run --rm cli db:seed",
     "docker:sync": "docker compose run --rm cli sync",
-    "docker:build:tools": "docker compose --profile tools build cli mcp"
+    "docker:build:tools": "docker compose --profile tools build cli mcp",
+    "desktop:package": "npm run build && node scripts/desktop/package.mjs",
+    "desktop:tauri": "node scripts/desktop/build-tauri.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
+    "csv-parse": "^7.0.3",
     "date-fns": "^4.4.0",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
@@ -52,6 +55,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

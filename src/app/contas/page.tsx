@@ -72,21 +72,6 @@ export default async function AccountsPage() {
         }
       />
 
-      {!configured ? (
-        <Card className="mb-4">
-          <CardTitle>Conectar ao Open Finance</CardTitle>
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
-            <li>Crie uma aplicação em dashboard.pluggy.ai e copie Client ID e Client Secret.</li>
-            <li>
-              Preencha <code>PLUGGY_CLIENT_ID</code> e <code>PLUGGY_CLIENT_SECRET</code> no arquivo <code>.env</code>.
-            </li>
-            <li>
-              Reinicie o app (<code>docker compose up</code> ou <code>npm run dev</code>).
-            </li>
-          </ol>
-        </Card>
-      ) : null}
-
       <div className="grid gap-4">
         {connections.map((c) => {
           const broken = BROKEN.includes(c.status);

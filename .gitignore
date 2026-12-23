@@ -28,3 +28,7 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 *.log
+
+# Tauri native build output
+/src-tauri/target/
+/src-tauri/gen/
