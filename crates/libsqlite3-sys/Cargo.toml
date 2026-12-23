@@ -1,0 +1,36 @@
+# Drop-in replacement for the upstream `libsqlite3-sys` (see ADR-0008): same bindings, but it
+# compiles SQLite3 Multiple Ciphers so the database file is encrypted without needing OpenSSL,
+# Perl or NASM on the build machine. Wired through [patch.crates-io] in the workspace root.
+[package]
+name = "libsqlite3-sys"
+version = "0.41.0"
+edition = "2024"
+license = "MIT"
+description = "libsqlite3-sys bindings over the SQLite3 Multiple Ciphers amalgamation"
+publish = false
+links = "sqlite3"
+
+[features]
+default = ["min_sqlite_version_3_45_3"]
+min_sqlite_version_3_45_3 = []
+# Names rusqlite may forward; the encrypted amalgamation is always bundled.
+bundled = []
+bundled-windows = []
+bundled-wasm = []
+bundled-sqlcipher = []
+bundled-sqlcipher-vendored-openssl = []
+bundled_bindings = []
+buildtime_bindgen = []
+column_metadata = []
+in_gecko = []
+loadable_extension = []
+preupdate_hook = []
+session = []
+sqlcipher = []
+unlock_notify = []
+wasm32-wasi-vfs = []
+with-asan = []
+
+[build-dependencies]
+cc = "1.2"
+sqlite3mc-src = "=208.0.0"

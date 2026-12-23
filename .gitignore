@@ -32,3 +32,6 @@ Thumbs.db
 # Tauri native build output
 /src-tauri/target/
 /src-tauri/gen/
+
+# Rust workspace
+/target/

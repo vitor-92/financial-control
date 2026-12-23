@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/app"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+finance-core = { path = "crates/core" }
+finance-app = { path = "crates/app" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.44", default-features = false, features = ["backup", "cache"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# `1_234_56` reads as R$ 1.234,56: cents stay visible in tests.
+inconsistent_digit_grouping = "allow"
+dbg_macro = "deny"
+print_stdout = "deny"
+todo = "deny"
+
+# Less debug info keeps compile + link short; backtraces still have line numbers.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[patch.crates-io]
+libsqlite3-sys = { path = "crates/libsqlite3-sys" }
