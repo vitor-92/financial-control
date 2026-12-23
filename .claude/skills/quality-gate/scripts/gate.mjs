@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Quality gate: typecheck → lint → test → secret-scan → build [→ docker].
- * Stops at the first failing stage. Exit code 0 = ship it.
+ * Quality gate: (typecheck ∥ lint ∥ test) → secret-scan → build [→ docker].
+ * The independent checks run at the same time. Exit code 0 = ship it.
+ * `--scan` runs only the secret scan (fast, before every commit).
  */
-import { execSync, spawnSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { containsCardNumber } from "../../../hooks/lib.mjs";
 
@@ -11,20 +12,28 @@ import { containsCardNumber } from "../../../hooks/lib.mjs";
 process.chdir(execSync("git rev-parse --show-toplevel", { encoding: "utf8" }).trim());
 
 const withDocker = process.argv.includes("--docker");
-const isWin = process.platform === "win32";
 
-function run(label, cmd, args) {
+/** Resolves to true/false; prints the tail of the output on failure. */
+function run(label, command) {
   const t = Date.now();
-  // Windows needs a shell to resolve npm.cmd; pass one command string (args are fixed literals here).
-  const opts = { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" };
-  const r = isWin ? spawnSync([cmd, ...args].join(" "), { ...opts, shell: true }) : spawnSync(cmd, args, opts);
-  const secs = ((Date.now() - t) / 1000).toFixed(1);
-  if (r.status !== 0) {
-    console.log(`✖ ${label} (${secs}s)\n`);
-    console.log(`${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-40).join("\n"));
-    process.exit(1);
-  }
-  console.log(`✔ ${label} (${secs}s)`);
+  return new Promise((resolve) => {
+    // Fixed literals only, so a shell (needed for npm.cmd on Windows) is safe here.
+    const child = spawn(command, { shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("close", (code) => {
+      const secs = ((Date.now() - t) / 1000).toFixed(1);
+      console.log(`${code === 0 ? "✔" : "✖"} ${label} (${secs}s)`);
+      if (code !== 0) console.log("\n" + output.trim().split("\n").slice(-40).join("\n"));
+      resolve(code === 0);
+    });
+  });
+}
+
+async function stage(...checks) {
+  const results = await Promise.all(checks.map(([label, command]) => run(label, command)));
+  if (results.includes(false)) process.exit(1);
 }
 
 // Files that contain detector patterns on purpose (the detectors themselves and their contract tests).
@@ -86,10 +95,13 @@ function secretScan() {
   console.log("✔ secret-scan");
 }
 
-run("typecheck", "npm", ["run", "--silent", "typecheck"]);
-run("lint", "npm", ["run", "--silent", "lint"]);
-run("test", "npm", ["run", "--silent", "test"]);
 secretScan();
-run("build", "npm", ["run", "--silent", "build"]);
-if (withDocker) run("docker build", "docker", ["compose", "build", "app"]);
+if (process.argv.includes("--scan")) process.exit(0);
+await stage(
+  ["typecheck", "npm run --silent typecheck"],
+  ["lint", "npm run --silent lint"],
+  ["test", "npm run --silent test"],
+);
+await stage(["build", "npm run --silent build"]);
+if (withDocker) await stage(["docker build", "docker compose build app"]);
 console.log(`\n✅ Gate verde${withDocker ? " (incl. Docker)" : ""} — pronto para revisão/commit.`);
