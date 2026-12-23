@@ -1,5 +1,5 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import { mapPluggyCategory } from "@/core/categories";
+import { CARD_BILL_CATEGORY, isCardBillPayment, mapPluggyCategory } from "@/core/categories";
 import { applyRules, type RuleSpec } from "@/core/rules";
 import type { DB } from "@/db/client";
 import { rules, transactions, type Transaction } from "@/db/schema";
@@ -20,8 +20,9 @@ export interface Categorization {
 /**
  * Categorization pipeline for a NEW transaction (precedence high → low):
  *   1. user rules (explicit intent)
- *   2. Pluggy's ML category mapped to our taxonomy
- *   3. direction-based default
+ *   2. card bill payments (never spending: the purchases are on the card)
+ *   3. Pluggy's ML category mapped to our taxonomy
+ *   4. direction-based default
  * Anything not confidently categorized lands in the review inbox.
  */
 export function categorize(
@@ -29,7 +30,9 @@ export function categorize(
   ruleSpecs: readonly RuleSpec[],
 ): Categorization {
   const effect = applyRules(tx, ruleSpecs);
-  const mapped = mapPluggyCategory(tx.pluggyCategoryId, tx.amountCents);
+  const mapped = isCardBillPayment(tx.description, tx.amountCents)
+    ? { categoryId: CARD_BILL_CATEGORY, confident: true }
+    : mapPluggyCategory(tx.pluggyCategoryId, tx.amountCents);
   if (effect?.categoryId) {
     return { categoryId: effect.categoryId, categorySource: "rule", description: effect.description, isExcluded: effect.isExcluded, needsReview: false, ruleId: effect.ruleId };
   }

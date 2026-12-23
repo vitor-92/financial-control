@@ -1,6 +1,6 @@
 # Finanças
 
-Gerenciador de finanças pessoais **local-first** para contas, lançamentos, orçamentos, metas, recorrências e planejamento 50/30/20. Os dados ficam no SQLite da sua máquina. A integração web com [Pluggy](https://www.pluggy.ai/) e o assistente Anthropic são opcionais e começam desativados. Veja o [guia Windows](docs/windows-offline.md) e a [política de serviços remotos](docs/local-first.md).
+Gerenciador de finanças pessoais **local-first** para contas, lançamentos, orçamentos, metas, recorrências e planejamento 50/30/20. Os dados ficam no SQLite da sua máquina. A integração web com [Pluggy](https://www.pluggy.ai/) e o assistente Anthropic são opcionais e só ligam quando você configura as credenciais. Veja o [guia Windows](docs/windows-offline.md) e a [política de serviços remotos](docs/local-first.md).
 
 ## Destaques
 
@@ -30,7 +30,7 @@ docker compose run --rm cli db:seed   # opcional: 7 meses de dados de demonstra�
 
 ### Conectando suas instituições
 
-Para usar Open Finance no modo web, configure `FINANCE_ENABLE_PLUGGY=true`, `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` no `.env` e reinicie o servidor. Em **Contas → Conectar instituição**, escolha uma das opções:
+Para usar Open Finance no modo web, configure `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` no `.env` e reinicie o servidor. Em **Contas → Conectar instituição**, escolha uma das opções:
 
 | Quero… | Como |
 |---|---|
@@ -78,7 +78,7 @@ Experimente: `/financial-review 2026-11`, `/budget-planner juntar 20 mil até de
 | Só aparecem instituições "Pluggy Bank" | plano de teste: use MeuPluggy para bancos reais |
 | App fora do ar e `docker` sem resposta | Docker Desktop/WSL caiu (ex.: atualização do WSL). Reabra o Docker Desktop; se `wsl --version` falhar, rode `wsl --update` como administrador |
 | Conexão com "Erro de login" | consentimento expirou — **Reconectar** no cartão da instituição |
-| "Categorizar com IA" indisponível no modo web | defina `FINANCE_ENABLE_ANTHROPIC=true` e `ANTHROPIC_API_KEY` no `.env` e recrie o app: `docker compose up -d app` |
+| "Categorizar com IA" indisponível no modo web | defina `ANTHROPIC_API_KEY` no `.env` e recrie o app: `docker compose up -d app` |
 
 ## Arquitetura
 

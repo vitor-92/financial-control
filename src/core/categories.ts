@@ -1,4 +1,5 @@
 import type { CategoryGroup, CategoryKind } from "@/db/schema";
+import { normalizeText } from "./text";
 
 /**
  * The app's category taxonomy (pt-BR), inspired by how Monarch/Mobills group
@@ -138,6 +139,13 @@ const LOW_CONFIDENCE = new Set(["pix-terceiros", "outros", "outras-receitas"]);
 export interface MappedCategory {
   categoryId: string;
   confident: boolean;
+}
+
+export const CARD_BILL_CATEGORY = "pagamento-fatura";
+
+/** Banks often report a card bill as a generic transfer; the description is unambiguous. */
+export function isCardBillPayment(description: string, amountCents: number): boolean {
+  return amountCents < 0 && /^(pagamento|pagto|pgto)\.?( de| da)? fatura\b/.test(normalizeText(description));
 }
 
 /**

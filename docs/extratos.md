@@ -1,8 +1,8 @@
-﻿# Importar e exportar extratos
+# Importar e exportar extratos
 
-Na tela **Transações**, abra **Importar ou exportar extrato**. Selecione uma conta manual visível para importar ou qualquer conta visível para exportar. O arquivo fica no computador e é lido pelo servidor local. Uma importação válida grava os lançamentos juntos. O saldo cadastrado da conta permanece separado dos movimentos e os lançamentos externos novos aparecem na caixa de revisão.
+Na tela **Transações**, abra **Importar ou exportar extrato**. Selecione uma conta manual visível para importar ou qualquer conta visível para exportar. O arquivo fica no computador e é lido pelo servidor local. Uma importação válida grava os lançamentos juntos. O saldo cadastrado da conta permanece separado dos movimentos. Os lançamentos novos passam pelas suas regras de categorização, e só os que continuarem incertos vão para a caixa de revisão.
 
-O CSV genérico pode usar ponto e vírgula ou vírgula, com cabeçalho e data ISO. Use aspas para células que contêm separador, quebra de linha ou, no CSV separado por vírgula, valores como `"12,05"`. A moeda vem da conta selecionada. Exemplo com dados fictícios:
+O CSV pode usar ponto e vírgula, vírgula ou tabulação. A data pode ser `AAAA-MM-DD` ou `DD/MM/AAAA`, e o valor pode vir como `1.234,56` ou `1234.56`. O cabeçalho é procurado nas primeiras 20 linhas, porque os bancos imprimem conta e período antes da tabela, e aceita nomes comuns como "Data Lançamento", "Histórico" e "Identificador". Se um valor puder ser lido de duas formas, a importação para e avisa. As compras da fatura de cartão no formato `date,title,amount` entram como saída. Use aspas para células que contêm separador, quebra de linha ou, no CSV separado por vírgula, valores como `"12,05"`. A moeda vem da conta selecionada. Exemplo com dados fictícios:
 
 ```csv
 data;descricao;valor;id;notas
@@ -10,7 +10,7 @@ data;descricao;valor;id;notas
 2026-12-02;Receita;100,00;receita-1;
 ```
 
-O CSV aceita as colunas obrigatórias `data`, `descricao` e `valor`, com `id` e `notas` opcionais. O id estável identifica o movimento dentro da conta escolhida. Sem id, a identidade combina campos do lançamento e ocorrência da mesma linha, permitindo dois movimentos idênticos num mesmo extrato. Use os ids para extratos sobrepostos que tenham movimentos idênticos.
+São obrigatórias as colunas de data, descrição e valor. `id` e `notas` são opcionais. O id estável identifica o movimento dentro da conta escolhida. Sem id, a identidade combina campos do lançamento e ocorrência da mesma linha, permitindo dois movimentos idênticos num mesmo extrato. Use os ids para extratos sobrepostos que tenham movimentos idênticos.
 
 O OFX aceita um extrato bancário ou de cartão por arquivo, com moeda, data e identificador FITID. O número da conta de origem e o FITID evitam duplicação mesmo que o extrato seja reenviado com ordem diferente. A moeda precisa coincidir com a conta de destino. Os dois formatos aceitam até 10 MiB e 20 mil lançamentos por arquivo. Datas inválidas, valores com fração de centavo e vínculos inválidos interrompem a operação sem gravar parte do arquivo.
 

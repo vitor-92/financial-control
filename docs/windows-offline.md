@@ -6,8 +6,15 @@ Na raiz, no Windows com Node.js 22 ou superior e dependências instaladas, execu
 
 O perfil padrão fica em `%LOCALAPPDATA%\OrcaFinancas`. Os comandos abaixo rodam na pasta impressa, em PowerShell. Use uma pasta de teste explícita com `-Profile` quando estiver validando. Para importar o SQLite do projeto, feche o desktop e indique um perfil vazio. Preserve o banco de origem e quaisquer arquivos WAL ao transferi-lo de outra máquina. Para gerar uma imagem consistente com o app legado aberto, rode a importação na máquina que tem o banco original.
 
+Se você usa o app pelo Docker, seus dados estão no volume `finance-data`, **não** em `data\finance.db` (esse arquivo só é usado por `npm run dev` e pode conter apenas a demonstração). Gere antes uma cópia consistente do volume, na raiz do projeto:
+
 ```powershell
-.\Financas.ps1 Migrate -File 'C:\caminho\financial-control\data\finance.db'
+docker compose exec app node -e "new (require('better-sqlite3'))('/app/data/finance.db').exec(`"VACUUM INTO '/app/data/para-desktop.db'`")"
+docker compose cp app:/app/data/para-desktop.db "$env:USERPROFILE\para-desktop.db"
+```
+
+```powershell
+.\Financas.ps1 Migrate -File "$env:USERPROFILE\para-desktop.db"
 .\Financas.ps1 Open
 ```
 

@@ -1,7 +1,8 @@
 import { asc } from "drizzle-orm";
 import { spendingByCategory, spendingByGroup, summarize, summarizeByMonth } from "@/core/cashflow";
+import { CARD_BILL_CATEGORY } from "@/core/categories";
 import { addMonths, diffDays, monthOf, monthRange, monthsBetween, today as todayFn, type ISOMonth } from "@/core/dates";
-import { analyzeSplit, computeSafeToSpend } from "@/core/planner";
+import { analyzeSplit, computeSafeToSpend, emergencyReserve } from "@/core/planner";
 import { detectRecurring, monthlyEquivalent, type RecurringSeries } from "@/core/recurring";
 import type { DB } from "@/db/client";
 import { categories, type Category } from "@/db/schema";
@@ -107,11 +108,17 @@ export function planningSnapshot(db: DB, month: ISOMonth, today = todayFn()) {
     expectedIncomeCents: expectedMonthlyIncome(db, month),
     receivedIncomeCents: current.incomeCents,
     spentCents: current.expenseCents,
-    upcomingBillsCents: -upcoming.reduce((s, r) => s + r.averageAmountCents, 0),
+    upcomingBillsCents: 0 - upcoming.reduce((s, r) => s + r.averageAmountCents, 0),
     plannedSavingsCents: plannedMonthlySavings(goals),
   });
-  const fixedMonthlyCents = -recurring.filter((r) => r.isActive && r.direction === "out").reduce((s, r) => s + monthlyEquivalent(r), 0);
-  return { split, safe, upcoming, fixedMonthlyCents, averageIncomeCents: income };
+  const fixedMonthlyCents = 0 - recurring.filter((r) => r.isActive && r.direction === "out").reduce((s, r) => s + monthlyEquivalent(r), 0);
+  const reserve = emergencyReserve({ essentialMonthlyCents: Math.round(byGroup.essencial / 3), fixedMonthlyCents });
+
+  // Card bills are transfers because the purchases are counted on the card. Without a card
+  // account those purchases are nowhere, so the user must know spending is understated.
+  const hasCard = listAccounts(db).some(({ account }) => account.type === "CREDIT");
+  const unseenCardCents = hasCard ? 0 : 0 - Math.round(txs.filter((t) => t.categoryId === CARD_BILL_CATEGORY && !t.isExcluded).reduce((s, t) => s + t.amountCents, 0) / 3);
+  return { split, safe, upcoming, fixedMonthlyCents, reserve, unseenCardCents, averageIncomeCents: income };
 }
 
 export function dashboard(db: DB, month: ISOMonth, today = todayFn(), filter?: AccountFilter) {

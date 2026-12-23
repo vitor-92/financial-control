@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -62,7 +62,7 @@ export function StatementTransfer({ accounts }: { accounts: AccountOption[] }) {
               <Field label="Arquivo CSV ou OFX">
                 <input type="file" name="statement" accept=".ofx,.csv" className={inputClass} required disabled={pending} />
               </Field>
-              <p className="text-sm text-ink-2">CSV externo com data (AAAA-MM-DD), descricao e valor. OFX bancário ou de cartão com uma conta.</p>
+              <p className="text-sm text-ink-2">Extrato do banco em CSV (colunas de data, descrição e valor) ou OFX de uma conta. Suas regras de categorização são aplicadas.</p>
               <Button type="submit" disabled={pending} className="w-fit">{pending ? "Importando…" : "Importar lançamentos"}</Button>
             </form>
           ) : <p className="text-sm text-ink-2">Selecione uma conta manual para importar.</p>}

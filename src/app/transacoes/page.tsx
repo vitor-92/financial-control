@@ -58,7 +58,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const statementAccounts = [
     ...tree.manual.filter((a) => inScope(a.id)).map((a) => ({ id: a.id, name: a.label, manual: true })),
     ...tree.institutions.flatMap((institution) => institution.accounts.filter((a) => inScope(a.id))
-      .map((a) => ({ id: a.id, name: `${institution.brand.label} ? ${a.label}`, manual: false }))),
+      .map((a) => ({ id: a.id, name: `${institution.brand.label} · ${a.label}`, manual: false }))),
   ];
   const manualAccounts = tree.manual.filter((a) => inScope(a.id) && (!accountId || a.id === accountId));
   const scopeAccountCount = groups.reduce((s, g) => s + g.accounts.length, 0);

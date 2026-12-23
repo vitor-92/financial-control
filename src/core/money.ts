@@ -45,7 +45,7 @@ const brlCompact = new Intl.NumberFormat("pt-BR", {
 });
 
 export function formatBRL(cents: Cents, opts: { compact?: boolean; signed?: boolean } = {}): string {
-  const value = fromCents(cents);
+  const value = fromCents(cents) || 0; // −0 would print "-R$ 0,00"
   const text = (opts.compact ? brlCompact : brl).format(value);
   if (opts.signed && cents > 0) return `+${text}`;
   return text;

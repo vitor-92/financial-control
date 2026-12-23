@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindForGroup, mapPluggyCategory, slugify, SYSTEM_CATEGORIES, uniqueCategoryId } from "./categories";
+import { isCardBillPayment, kindForGroup, mapPluggyCategory, slugify, SYSTEM_CATEGORIES, uniqueCategoryId } from "./categories";
 
 describe("mapPluggyCategory", () => {
   it.each([
@@ -53,5 +53,15 @@ describe("custom category helpers", () => {
     expect(uniqueCategoryId("Mercado", new Set([...taken, "mercado-2"]))).toBe("mercado-3");
     expect(uniqueCategoryId("Financiamento", taken)).toBe("financiamento");
     expect(uniqueCategoryId("💸", taken)).toBe("categoria");
+  });
+});
+
+describe("isCardBillPayment", () => {
+  it("recognizes outgoing bill payments only", () => {
+    expect(isCardBillPayment("Pagamento de fatura", -100_00)).toBe(true);
+    expect(isCardBillPayment("PAGTO FATURA CARTAO", -100_00)).toBe(true);
+    expect(isCardBillPayment("Pagamento de fatura", 100_00)).toBe(false);
+    expect(isCardBillPayment("Pagamento de faturamento", -1)).toBe(false);
+    expect(isCardBillPayment("Pix para Fatura Ltda", -1)).toBe(false);
   });
 });

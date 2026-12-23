@@ -90,9 +90,15 @@ export function commandFromModel(raw: ModelCommand, knownCategoryIds: ReadonlySe
   };
 }
 
-/** Future transactions can only be caught by text/amount — the "current category" of a new one doesn't exist yet. */
+const hasRuleCondition = (f: CommandFilter) => f.text != null || f.minAmountCents != null || f.maxAmountCents != null;
+
+/**
+ * A rule can express text, amount and direction, but not "currently in category X". Dropping that
+ * condition would make the rule broader than the preview the user confirmed, so such a filter
+ * applies to today's transactions only.
+ */
 export function canBecomeRule(filter: CommandFilter): boolean {
-  return filter.text != null || filter.minAmountCents != null || filter.maxAmountCents != null;
+  return filter.currentCategoryId == null && hasRuleCondition(filter);
 }
 
 function asRuleSpec(filter: CommandFilter, setCategoryId: string | null): RuleSpec {
@@ -114,7 +120,7 @@ function asRuleSpec(filter: CommandFilter, setCategoryId: string | null): RuleSp
 
 export function commandMatches(filter: CommandFilter, tx: RuleTarget & { categoryId: string | null }): boolean {
   if (filter.currentCategoryId && tx.categoryId !== filter.currentCategoryId) return false;
-  if (!canBecomeRule(filter)) {
+  if (!hasRuleCondition(filter)) {
     // Only the current category narrows it: still honor direction.
     if (filter.direction === "in") return tx.amountCents > 0;
     if (filter.direction === "out") return tx.amountCents < 0;

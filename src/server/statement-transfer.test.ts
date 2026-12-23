@@ -1,7 +1,8 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { openDatabase } from "@/db/client";
 import { accounts, transactions } from "@/db/schema";
 import { createManualAccount } from "./accounts";
+import { createRule } from "./rules";
 import { exportTransactions, importTransactions } from "./statement-transfer";
 
 const bytes = (text: string) => Buffer.from(text);
@@ -79,5 +80,43 @@ describe("extratos offline", () => {
       source.$client.close();
       target.$client.close();
     }
+  });
+
+  describe("arquivos de bancos brasileiros", () => {
+    const load = (csv: string, setup?: (db: ReturnType<typeof openDatabase>) => void) => {
+      const db = openDatabase(":memory:");
+      try {
+        setup?.(db);
+        const id = createManualAccount(db, { name: "Conta fictícia", type: "BANK" });
+        const report = importTransactions(db, id, "csv", bytes(csv));
+        return { report, rows: db.select().from(transactions).all() };
+      } finally { db.$client.close(); }
+    };
+
+    it("aplica as regras do usuário e o pagamento de fatura como em uma sincronização", () => {
+      const { rows } = load("data;descricao;valor\n2026-12-01;IFOOD PEDIDO;-50,00\n2026-12-02;Pagamento de fatura;-300,00\n2026-12-03;Algo novo;-1,00\n", (db) =>
+        createRule(db, { name: "ifood", pattern: "ifood", setCategoryId: "restaurantes" }));
+      expect(rows.map((r) => [r.categoryId, r.categorySource, r.needsReview])).toEqual([
+        ["restaurantes", "rule", false], ["pagamento-fatura", "default", false], ["outros", "default", true],
+      ]);
+    });
+    it("lê data DD/MM/AAAA, milhar e linhas de cabeçalho do banco", () => {
+      const { rows } = load("Extrato Conta Corrente\nPeríodo ;01/12/2026 a 31/12/2026\n\nData Lançamento;Histórico;Valor;Saldo\n01/12/2026;Aluguel;-1.234,56;10.000,00\n31/12/2026;Salário;R$ 5.000,00;15.000,00\n");
+      expect(rows.map((r) => [r.date, r.description, r.amountCents])).toEqual([["2026-12-01", "Aluguel", -1_234_56], ["2026-12-31", "Salário", 5_000_00]]);
+    });
+    it("lê ponto decimal com vírgula como separador de colunas e usa o identificador", () => {
+      const { rows } = load("Data,Valor,Identificador,Descrição\n01/12/2026,-50.00,abc,Mercado\n");
+      expect(rows[0]).toMatchObject({ date: "2026-12-01", amountCents: -50_00, importReference: "id:abc" });
+    });
+    it("inverte o sinal da fatura de cartão exportada com compras positivas", () => {
+      const { rows } = load("date,title,amount\n2026-12-01,Padaria,12.50\n2026-12-05,Pagamento recebido,-300.00\n");
+      expect(rows.map((r) => r.amountCents)).toEqual([-12_50, 300_00]);
+    });
+    it("prefere recusar a adivinhar um valor ambíguo", () => {
+      expect(() => load("data;descricao;valor\n2026-12-01;X;1.234\n")).toThrow("ambíguos");
+      expect(() => load("data;descricao;valor\n2026-12-01;X;1,50\n2026-12-01;Y;1.50\n")).toThrow("mistura");
+      expect(() => load("data;descricao;valor\n31/02/2026;X;1,00\n")).toThrow("Registro 1");
+      expect(() => load("nome;idade\nA;1\n")).toThrow("colunas");
+    });
   });
 });

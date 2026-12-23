@@ -110,37 +110,118 @@ function parseNativeCsv(row: string[]) {
   });
 }
 
-function parseCsv(input: string, targetCurrency: string): StatementRow[] {
-  const firstLine = input.split(/\r\n?|\n/, 1)[0] ?? "";
-  const delimiter = firstLine.includes(";") ? ";" : ",";
-  const [header, ...rows] = parse(input, {
-    bom: true,
-    delimiter,
-    skip_empty_lines: true,
-    record_delimiter: ["\r\n", "\n", "\r"],
-    max_record_size: 100_000,
+const fold = (value: string) => value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\s*\(.*\)$/, "").replace(/[_\s]+/g, " ");
+
+/** Header names used by Brazilian banks and cards, in order of preference. */
+const COLUMN_NAMES = {
+  date: ["data", "data lancamento", "data do lancamento", "data da compra", "data de compra", "data movimento", "data transacao", "date"],
+  description: ["descricao", "historico", "lancamento", "estabelecimento", "titulo", "title", "description", "detalhes"],
+  amount: ["valor", "valor em r$", "valor r$", "amount", "quantia"],
+  id: ["id", "identificador"],
+  notes: ["notas", "observacao", "observacoes"],
+} as const;
+type ColumnName = keyof typeof COLUMN_NAMES;
+
+function locateColumns(cells: string[]): Record<ColumnName, number> | null {
+  const names = cells.map(fold);
+  const found = Object.fromEntries(
+    Object.entries(COLUMN_NAMES).map(([key, aliases]) => [key, aliases.map((alias) => names.indexOf(alias)).find((i) => i >= 0) ?? -1]),
+  ) as Record<ColumnName, number>;
+  return found.date >= 0 && found.description >= 0 && found.amount >= 0 ? found : null;
+}
+
+/** ISO or Brazilian day-first dates; an optional time is ignored. */
+function csvDate(value: string): string {
+  const day = value.trim().split(/[ T]/)[0]!;
+  const brazilian = /^(\d{2})[/.-](\d{2})[/.-](\d{4})$/.exec(day);
+  return brazilian ? `${brazilian[3]}-${brazilian[2]}-${brazilian[1]}` : day;
+}
+
+const cleanAmount = (value: string) => value.replace(/[\s\u00a0]|R\$/gi, "").replace("\u2212", "-");
+
+/**
+ * "1.234" is a thousand in one file and 1,23 in another. The decimal separator is therefore
+ * decided once for the whole column, from values that can only be read one way.
+ */
+function decimalSeparator(values: string[]): "," | "." {
+  const comma = values.some((v) => /,\d{1,2}$/.test(v));
+  const dot = values.some((v) => /\.\d{1,2}$/.test(v));
+  if (comma && dot) throw new Error("O arquivo mistura vírgula e ponto como separador de centavos.");
+  if (!comma && !dot && values.some((v) => /[.,]/.test(v))) {
+    throw new Error("Valores ambíguos: use duas casas de centavos (ex.: 1.234,00).");
+  }
+  return dot ? "." : ",";
+}
+
+function csvAmount(value: string, decimal: "," | "."): number {
+  const thousands = decimal === "," ? "." : ",";
+  if (value.includes(thousands)) {
+    const grouped = new RegExp(`^[+-]?\\d{1,3}(\\${thousands}\\d{3})+(\\${decimal}\\d+)?$`);
+    if (!grouped.test(value)) throw new Error("Valor inválido.");
+  }
+  return amountInCents(value.replaceAll(thousands, ""));
+}
+
+function readCsv(input: string, delimiter: string): string[][] {
+  return parse(input, {
+    bom: true, delimiter, skip_empty_lines: true, relax_column_count: true,
+    record_delimiter: ["\r\n", "\n", "\r"], max_record_size: 100_000,
   }) as string[][];
-  requireRows(rows.length);
-  if (header?.[0] === "orca_version") {
-    if (header.join(",") !== nativeColumns.join(",")) throw new Error("Colunas CSV do aplicativo incompatíveis.");
-    return rows.map((row, index) => withLine(index, () => parseNativeCsv(row)));
+}
+
+/** Banks print the account and period above the table, so the header may not be the first line. */
+const HEADER_SEARCH_LINES = 20;
+
+function parseCsv(input: string, targetCurrency: string): StatementRow[] {
+  let table: string[][] | undefined;
+  let headerIndex = -1;
+  let columns: Record<ColumnName, number> | null = null;
+  for (const delimiter of [";", ",", "\t"]) {
+    let candidate: string[][];
+    try {
+      candidate = readCsv(input, delimiter);
+    } catch {
+      continue; // malformed for this delimiter; another one may fit
+    }
+    if (candidate[0]?.[0] === "orca_version") {
+      if (candidate[0].join(",") !== nativeColumns.join(",")) throw new Error("Colunas CSV do aplicativo incompatíveis.");
+      const rows = candidate.slice(1);
+      requireRows(rows.length);
+      return rows.map((row, index) => withLine(index, () => {
+        if (row.length !== nativeColumns.length) throw new Error("quantidade de colunas inválida.");
+        return parseNativeCsv(row);
+      }));
+    }
+    headerIndex = candidate.slice(0, HEADER_SEARCH_LINES).findIndex((row) => locateColumns(row));
+    if (headerIndex >= 0) {
+      table = candidate;
+      columns = locateColumns(candidate[headerIndex]!);
+      break;
+    }
+  }
+  if (!table || !columns) {
+    throw new Error("Não encontrei as colunas de data, descrição e valor neste CSV.");
   }
 
-  if (!header) throw new Error("Arquivo CSV vazio.");
-  const columns = header.map((column) => column.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""));
-  const required = ["data", "descricao", "valor"];
-  if (!required.every((column) => columns.includes(column)) || new Set(columns).size !== columns.length) {
-    throw new Error("Use as colunas data, descricao e valor. As colunas id e notas são opcionais.");
-  }
+  const header = table[headerIndex]!;
+  const rows = table.slice(headerIndex + 1);
+  requireRows(rows.length);
+  const at = columns;
+  const cell = (row: string[], name: ColumnName) => (at[name] >= 0 ? row[at[name]]?.trim() || undefined : undefined);
+  const amounts = rows.map((row) => cleanAmount(cell(row, "amount") ?? ""));
+  const decimal = decimalSeparator(amounts);
+  // Nubank's card export ("date,title,amount") lists purchases as positive numbers.
+  const cardExport = header.map(fold).join(",") === "date,title,amount";
 
   const occurrences = new Map<string, number>();
   return rows.map((row, index) => withLine(index, () => {
-    const field = (name: string) => row[columns.indexOf(name)]?.trim() || undefined;
-    const description = field("descricao");
-    const date = field("data");
-    const amountCents = amountInCents(field("valor") ?? "");
-    const notes = field("notas");
-    const entry = field("id");
+    if (row.length !== header.length) throw new Error("quantidade de colunas diferente do cabeçalho.");
+    const description = cell(row, "description");
+    const date = csvDate(cell(row, "date") ?? "");
+    const parsed = csvAmount(amounts[index]!, decimal);
+    const amountCents = cardExport ? 0 - parsed : parsed;
+    const notes = cell(row, "notes");
+    const entry = cell(row, "id");
     const digest = createHash("sha256").update(JSON.stringify([date, description, amountCents, notes])).digest("hex");
     const occurrence = (occurrences.get(digest) ?? 0) + 1;
     occurrences.set(digest, occurrence);

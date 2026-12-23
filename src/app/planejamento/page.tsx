@@ -18,13 +18,19 @@ export default async function PlanningPage() {
   const month = monthOf(today());
   const p = planningSnapshot(db(), month);
   const income = p.averageIncomeCents;
-  const reserveTarget = p.fixedMonthlyCents * 6;
+  const reserveTarget = p.reserve.targetCents;
   const lifestyleExcess = Math.max(0, p.split.lines.find((l) => l.group === "estilo")!.deltaCents);
 
   return (
     <>
       <PageHeader title="Planejamento" subtitle="Regra 50/30/20 aplicada à média dos últimos 3 meses fechados." />
       <ConsolidatedNotice scope={scope} what="O planejamento 50/30/20 e o “seguro para gastar”" />
+      {p.unseenCardCents > 0 ? (
+        <Card className="mb-4 text-sm">
+          Você paga cerca de <Money cents={p.unseenCardCents} className="font-semibold" />/mês em fatura de cartão, mas nenhum cartão está cadastrado. As compras dele não entram nestes números: conecte ou
+          importe o cartão para o gasto real aparecer.
+        </Card>
+      ) : null}
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardTitle hint={<>Renda média: <Money cents={income} /></>}>Como sua renda está dividida</CardTitle>
@@ -79,10 +85,11 @@ export default async function PlanningPage() {
         </div>
 
         <Card>
-          <CardTitle hint="6× seu custo fixo mensal recorrente">Reserva de emergência ideal</CardTitle>
+          <CardTitle hint="6 meses do que a casa precisa para funcionar">Reserva de emergência ideal</CardTitle>
           <p className="text-2xl font-semibold"><Money cents={reserveTarget} /></p>
           <p className="mt-1 text-sm text-ink-2">
-            Custo fixo detectado: <Money cents={p.fixedMonthlyCents} />/mês (assinaturas, contas e aluguel).
+            Base: <Money cents={p.reserve.monthlyBaseCents} />/mês de gastos essenciais.
+            {p.fixedMonthlyCents > 0 ? <> Contas recorrentes detectadas: <Money cents={p.fixedMonthlyCents} />/mês.</> : null}
           </p>
         </Card>
         <Card>
@@ -102,6 +109,7 @@ export default async function PlanningPage() {
 }
 
 function SavingsSim({ monthly, target }: { monthly: number; target: number }) {
+  if (target <= 0) return <p className="text-sm text-ink-2">Categorize seus gastos essenciais para calcular a reserva.</p>;
   const months = monthsToTarget({ startCents: 0, monthlyCents: monthly, targetCents: target, monthlyRate: 0.008 });
   return (
     <p className="text-sm">

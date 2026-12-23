@@ -8,8 +8,8 @@ O Windows usa o SQLite em `%LOCALAPPDATA%\OrcaFinancas`, com interface Tauri e s
 | Importação CSV e OFX e exportação CSV | [Extratos processados localmente](extratos.md) |
 | Migração, backup e restauração | Perfil local e destino escolhido, com chave de recuperação para backups |
 | Consulta e download de atualização | GitHub Releases, quando o pacote tem canal configurado. A instalação pede confirmação |
-| Open Finance | Pluggy, somente no modo web com `FINANCE_ENABLE_PLUGGY=true` e credenciais configuradas |
-| Categorização por IA | Anthropic, somente no modo web com `FINANCE_ENABLE_ANTHROPIC=true` e credencial configurada |
+| Open Finance | Pluggy, somente no modo web com credenciais configuradas (`FINANCE_ENABLE_PLUGGY=false` desliga) |
+| Categorização por IA | Anthropic, somente no modo web com credencial configurada (`FINANCE_ENABLE_ANTHROPIC=false` desliga) |
 
 O modo padrão bloqueia as rotas Pluggy e o navegador fica restrito ao próprio endereço do app para requisições e imagens. Os logotipos externos ficam restritos ao seletor de bancos, quando aberto com Open Finance ativado. Ao ativar Pluggy, as operações explícitas de conectar e sincronizar consultam o provedor para obter dados autorizados. O assistente Anthropic envia a instrução e o catálogo de categorias quando acionado e exibe uma prévia antes de alterar lançamentos. O desktop ignora as configurações desses dois provedores.
 

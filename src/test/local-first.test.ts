@@ -7,7 +7,9 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("política local", () => {
   it("exige autorização por provedor e mantém o desktop local", () => {
-    expect(remotePolicy({ PLUGGY_CLIENT_SECRET: "fictício", ANTHROPIC_API_KEY: "fictícia" })).toEqual({ pluggy: false, anthropic: false });
+    expect(remotePolicy({})).toEqual({ pluggy: false, anthropic: false });
+    expect(remotePolicy({ PLUGGY_CLIENT_SECRET: "fictício" })).toEqual({ pluggy: true, anthropic: false });
+    expect(remotePolicy({ PLUGGY_CLIENT_SECRET: "fictício", FINANCE_ENABLE_PLUGGY: "false" })).toEqual({ pluggy: false, anthropic: false });
     expect(remotePolicy({ FINANCE_ENABLE_PLUGGY: "true" })).toEqual({ pluggy: true, anthropic: false });
     expect(remotePolicy({ FINANCE_ENABLE_ANTHROPIC: "true" })).toEqual({ pluggy: false, anthropic: true });
     expect(remotePolicy({ FINANCE_DESKTOP: "1", FINANCE_ENABLE_PLUGGY: "true", FINANCE_ENABLE_ANTHROPIC: "true" })).toEqual({ pluggy: false, anthropic: false });

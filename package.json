@@ -2,7 +2,7 @@
   "name": "orca-financial-control",
   "version": "0.1.0",
   "private": true,
-  "description": "Gerenciador de gastos local conectado ao Open Finance via Pluggy, com orÃ§amentos, metas e um copiloto financeiro baseado em agentes.",
+  "description": "Gerenciador de gastos local conectado ao Open Finance via Pluggy, com orçamentos, metas e um copiloto financeiro baseado em agentes.",
   "license": "MIT",
   "type": "module",
   "engines": {

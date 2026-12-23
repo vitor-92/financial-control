@@ -75,6 +75,11 @@ describe("commandMatches", () => {
     expect(commandMatches(only, tx)).toBe(true);
     expect(commandMatches(only, { ...tx, amountCents: 100 })).toBe(false);
   });
+  it("still applies the amount when a current category is also given", () => {
+    const both = { ...filter, currentCategoryId: "pix-terceiros" };
+    expect(commandMatches(both, tx)).toBe(true);
+    expect(commandMatches(both, { ...tx, amountCents: -1 })).toBe(false);
+  });
   it("matches text accent-insensitively", () => {
     expect(commandMatches({ ...filter, text: "BANCO", minAmountCents: null, maxAmountCents: null }, tx)).toBe(true);
   });
@@ -87,6 +92,12 @@ describe("ruleFromCommand", () => {
     expect(rule).toMatchObject({ pattern: "financiamento", minAmountCents: 260000, setCategoryId: "dividas", priority: 50 });
     expect(rule?.name).toContain("financiamento");
     expect(rule?.name).toContain("2.600,00");
+  });
+  it("refuses a rule broader than the preview (current category can't be expressed)", () => {
+    const filter = { text: null, matchType: "contains" as const, direction: "out" as const, minAmountCents: 100_00, maxAmountCents: 100_00, currentCategoryId: "pix-terceiros" };
+    expect(ruleFromCommand(filter, "moradia", "Moradia")).toBeNull();
+    const r = commandFromModel({ ...raw, minAmount: 100, maxAmount: 100, currentCategoryId: "pix-terceiros" }, known);
+    expect(r.ok && r.command.applyToFuture).toBe(false);
   });
   it("returns null when no text/amount condition exists", () => {
     expect(ruleFromCommand({ text: null, matchType: "contains", direction: "any", minAmountCents: null, maxAmountCents: null, currentCategoryId: "x" }, "y", "Y")).toBeNull();
