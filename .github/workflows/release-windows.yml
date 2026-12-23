@@ -42,14 +42,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar as releases.' }
           if ($existing -contains $tag) { throw "Já existe uma release ou rascunho para $tag." }
           "version=$version" >> $env:GITHUB_OUTPUT
+      - run: rustup update stable --no-self-update
       - run: npm ci
       - run: npm run check
-      - name: Preparar licença do runtime Node
-        run: |
-          $nodeVersion = node --version
-          $license = Join-Path $env:RUNNER_TEMP 'node-license.txt'
-          Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile $license
-          "FINANCE_NODE_LICENSE_FILE=$license" >> $env:GITHUB_ENV
       - name: Empacotar e assinar
         env:
           FINANCE_UPDATE_PUBLIC_KEY: ${{ vars.FINANCE_UPDATE_PUBLIC_KEY }}
@@ -57,13 +52,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if (!$env:FINANCE_UPDATE_PUBLIC_KEY -or !$env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Configure as chaves do atualizador Tauri.' }
-          npm run desktop:tauri
+          npm run desktop:build
       - name: Criar rascunho com instalador e manifesto
         env:
           VERSION: ${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/release/manifest.mjs $env:VERSION $env:GITHUB_REPOSITORY src-tauri/target/release/bundle/nsis
+          node scripts/release/manifest.mjs $env:VERSION $env:GITHUB_REPOSITORY target/release/bundle/nsis
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar manifesto.' }
           $assets = @(Get-ChildItem dist/release -File | Select-Object -ExpandProperty FullName)
           gh release create "app-v$env:VERSION" @assets --draft --target $env:GITHUB_SHA --title "Finanças $env:VERSION" --generate-notes

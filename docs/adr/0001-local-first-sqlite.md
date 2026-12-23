@@ -1,6 +1,6 @@
 # ADR-0001 — Local-first com SQLite
 
-- Status: aceito
+- Status: aceito · execução atualizada pelo ADR-0008 e 0009: SQLite continua, agora criptografado e acessado por Rust
 - Data: 2026-12-17
 
 ## Contexto

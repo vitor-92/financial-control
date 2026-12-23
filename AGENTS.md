@@ -1,14 +1,10 @@
-# Agentes do Controle Financeiro
+# Finanças — para qualquer agente de código
 
-Use as skills do repositório conforme o escopo.
+As instruções do projeto têm **uma fonte só**: [CLAUDE.md](CLAUDE.md). Leia-o antes de mudar algo.
 
-- [.agents/skills/desktop-windows/SKILL.md](.agents/skills/desktop-windows/SKILL.md)
-- [.agents/skills/persistencia-migracao/SKILL.md](.agents/skills/persistencia-migracao/SKILL.md)
-- [.agents/skills/integridade-financeira/SKILL.md](.agents/skills/integridade-financeira/SKILL.md)
-- [.agents/skills/backup-restauracao/SKILL.md](.agents/skills/backup-restauracao/SKILL.md)
-- [.agents/skills/servicos-remotos/SKILL.md](.agents/skills/servicos-remotos/SKILL.md)
-- [.agents/skills/revisao/SKILL.md](.agents/skills/revisao/SKILL.md)
-- [.agents/skills/provedores-ia/SKILL.md](.agents/skills/provedores-ia/SKILL.md)
-- [.agents/skills/release-windows/SKILL.md](.agents/skills/release-windows/SKILL.md)
+- Regras por área: `.claude/rules/*.md` (o campo `paths` diz a quais arquivos cada uma se aplica).
+- Procedimentos: `.claude/skills/<nome>/SKILL.md`. Escolha pela `description`.
+- Papéis especializados: `.claude/agents/*.md`.
 
-Use perfis e dados fictícios nos testes. Consulte [o guia do Windows](docs/windows-offline.md) para empacotamento e operações do perfil.
+Se a sua ferramenta não executa os hooks de `.claude/hooks/`, cumpra você mesmo o que eles garantem: não leia
+`.env`, bancos (`*.db`), chaves (`*.dpapi`) nem backups (`*.orcabackup`); não envie nada ao remoto sem pedido.

@@ -5,17 +5,18 @@
 
 # deps & builds
 node_modules/
-.next/
-out/
 dist/
 coverage/
 *.tsbuildinfo
-next-env.d.ts
+# left over from the web version
+.next/
 
 # local data (bank data never leaves the machine)
-data/*.db
-data/*.db-*
-data/backups/
+data/
+*.db
+*.db-*
+*.dpapi
+*.orcabackup
 
 # claude code: personal overrides stay local
 .claude/settings.local.json

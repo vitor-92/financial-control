@@ -18,15 +18,15 @@ escopo, pare e pergunte ao usuário **antes** de seguir.
 
 ## Fase 2 — Implementação (paralela onde o plano permitir)
 Lance, **na mesma mensagem**, um subagente por trilha independente:
-- `domain-engineer` → `src/core` + testes (sempre primeiro se outras trilhas dependem dos contratos)
-- `integration-engineer` → Pluggy/sync
+- `domain-engineer` → `crates/core` + testes (sempre primeiro se outras trilhas dependem dos contratos)
+- `integration-engineer` → Pluggy, sync e gateway
 - `frontend-engineer` → páginas/componentes
-Cada prompt de delegação deve conter: o trecho do plano daquela trilha, os contratos TS acordados, os
+Cada prompt de delegação deve conter: o trecho do plano daquela trilha, os contratos acordados (Rust e JSON do `api.rs`), os
 arquivos que ela PODE tocar e os que NÃO pode (evita conflito entre trilhas), e o critério de pronto.
 Trilhas com dependência (ex.: UI precisa do serviço) rodam depois, com os contratos já implementados.
 
 ## Fase 3 — Integração (você)
-Junte as peças que atravessam trilhas (actions, tool MCP, sidebar). Rode `npm run check`. Corrija
+Junte as peças que atravessam trilhas (`api.rs`, tool MCP, `ROUTES`). Rode `npm run check`. Corrija
 erros de integração você mesmo; erros de lógica voltam para o dono da trilha.
 
 ## Fase 4 — Testes
@@ -38,8 +38,8 @@ Na mesma mensagem: `code-reviewer` (diff completo) e, se a feature toca IO/rede/
 Achados **bloqueantes** → corrigir e repetir Fase 5 apenas para o trecho corrigido.
 
 ## Fase 6 — Gate e entrega
-Skill `quality-gate`. Depois, resumo ao usuário: o que foi entregue, decisões (link de ADR), como testar
-manualmente (rota + passos), e o que ficou de fora. Não faça commit sem o usuário pedir.
+Skill `quality-gate` com `--window`. Depois, resumo ao usuário: o que foi entregue, decisões (link de ADR), como testar
+manualmente (tela + passos), e o que ficou de fora. Não faça commit sem o usuário pedir.
 
 ## Orçamento
 Se a feature couber em ≤ 3 arquivos de uma camada, pule o pipeline: faça direto com um único agente

@@ -26,4 +26,4 @@ Monte UMA proposta coerente onde **renda = essenciais + estilo de vida + poupan�
 ## 3. Confirmação e execução
 Apresente a proposta em tabela e **pergunte explicitamente** antes de gravar. Só após o "sim":
 `set_budget` para cada orçamento, `create_goal` para cada meta. Reporte o que foi gravado e lembre que
-tudo pode ser ajustado em /orcamentos e /metas.
+tudo pode ser ajustado nas telas Orçamentos e Metas.

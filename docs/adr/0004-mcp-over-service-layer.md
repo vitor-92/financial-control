@@ -1,6 +1,6 @@
 # ADR-0004 — Copiloto via MCP sobre a camada de serviços
 
-- Status: aceito
+- Status: aceito · execução atualizada pelo ADR-0009: mesmos princípios, implementação em `crates/mcp`
 - Data: 2026-12-17
 
 ## Contexto

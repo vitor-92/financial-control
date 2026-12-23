@@ -1,17 +1,20 @@
 ---
 paths:
-  - "src/db/**"
-  - "drizzle/**"
-  - "drizzle.config.ts"
+  - "crates/app/src/db.rs"
+  - "crates/app/src/vault.rs"
+  - "crates/app/src/backup.rs"
+  - "crates/app/migrations/**"
 ---
-# Banco de dados
+# Banco, cofre e backup
 
-- Schema único em `src/db/schema.ts`. Após editar: `npm run db:generate -- --name <descricao>` e
-  revise o SQL. Arquivos em `drizzle/` são gerados — nunca edite nem apague migrações já commitadas.
-- Migrações rodam automaticamente no boot (`openDatabase`). Precisam ser compatíveis com dados
-  existentes: coluna nova = nullable ou com default.
-- Convenções: dinheiro `*_cents INTEGER`; datas `TEXT YYYY-MM-DD`; timestamps ISO UTC; booleanos
-  `integer({ mode: "boolean" })`; enums via `text({ enum })` com a const exportada.
-- Categorias de sistema vêm de `SYSTEM_CATEGORIES` (código) e são semeadas de forma idempotente.
-- Nunca rode SQL destrutivo no banco real (`data/finance.db` ou o volume Docker `finance-data`).
-  Para experimentos: `DATABASE_PATH=data/scratch.db`.
+- Migração = arquivo novo em `crates/app/migrations/` + entrada no fim de `MIGRATIONS` (`db.rs`). Nunca edite uma
+  que já saiu: bancos de usuários contam quantas aplicaram. Procedimento: skill `db-migration`.
+- Precisa servir a dados existentes: coluna nova = nullable ou com default. Tabela nova com dado do usuário entra
+  em `TABLES`, senão fica fora de restauração e importação.
+- Convenções: dinheiro `*_cents INTEGER`; datas `TEXT YYYY-MM-DD`; instantes em ISO UTC; booleanos `INTEGER` 0/1.
+- Escrita composta passa por `db.write(|t| …)`: ou grava tudo, ou nada.
+- Chave, chave de recuperação e credenciais andam em `Zeroizing` e vão a disco só por `vault::save`. Nunca em
+  mensagem de erro, log ou argumento de processo.
+- Arquivo que substitui outro usa `write_atomically`. Backup é conferido antes de ganhar o nome final.
+- O formato `ORCAFIN` v1 é contrato com backups já gravados: mudou, nova versão, e a antiga continua abrindo.
+- Nunca teste no perfil real (`%LOCALAPPDATA%\FinancasDados`): `tempfile` nos testes, `FINANCAS_PROFILE` à mão.

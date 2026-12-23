@@ -17,12 +17,12 @@ const ask = (reason) =>
   respond({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: reason } });
 
 const SECRET_FILE = /(^|\/)\.env(\.(?!example\b)[\w.-]+)?$/i;
-const DB_FILE = /\.(db|sqlite)(-wal|-shm)?$/i;
+const DB_FILE = /\.(db|sqlite)(-wal|-shm)?$|\.dpapi$|\.orcabackup$/i;
 
 if (["Read", "Edit", "Write", "MultiEdit", "NotebookEdit"].includes(tool)) {
   const p = toPosix(ti.file_path ?? ti.notebook_path ?? "");
   if (SECRET_FILE.test(p)) deny("Arquivos .env contêm credenciais da Pluggy e não podem ser lidos/editados por agentes. Use .env.example como referência.");
-  if (DB_FILE.test(p)) deny("O banco SQLite contém dados bancários do usuário. Use `npm run db:status` ou as tools MCP orca-finance.");
+  if (DB_FILE.test(p)) deny("Este arquivo guarda os dados bancários do usuário ou a chave deles. Use as tools MCP `financas`.");
 }
 
 if (tool === "Grep" || tool === "Glob") {
@@ -41,11 +41,11 @@ if (tool === "Bash" || tool === "PowerShell") {
     deny("Imprimir variáveis de ambiente pode vazar o client secret da Pluggy.");
   // `sqlite3` only in command position — "better-sqlite3" inside a heredoc or doc text is fine.
   if (lines.some((l) => /(^|[;&|(]\s*)sqlite3(\.exe)?(\s|$)/i.test(l.trim())))
-    deny("Acesso bruto ao SQLite bloqueado. Use os serviços (`npm run db:status`) ou as tools MCP orca-finance.");
+    deny("Acesso bruto ao SQLite bloqueado. Use as tools MCP `financas`.");
   if (/git\s+add\s+(-A|--all|\.)(\s|$)/.test(cmd) || /git\s+add\s+.*\.env(?!\.example)/.test(cmd))
     ask("`git add` amplo/de .env: confirme que nenhum segredo ou banco .db entra no commit (o .gitignore cobre, mas confira `git status`).");
   if (/docker\s+compose\s+down\b.*\s-v\b|docker\s+volume\s+(rm|prune)/.test(cmd))
-    ask("Isso APAGA o volume finance-data com todo o histórico financeiro. Faça backup antes (skill docker-ops).");
+    ask("Isso pode APAGAR o volume finance-data, com o histórico da antiga versão web. Confirme que ele já foi importado no app (docs/importar-da-versao-web.md).");
   if (/git\s+push\b/.test(cmd)) ask("Push para o remoto: confirme branch e conteúdo.");
 }
 

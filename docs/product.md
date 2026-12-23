@@ -2,7 +2,7 @@
 
 ## Visão
 Um gestor financeiro pessoal **local-first** para o Brasil: os dados chegam sozinhos via Open Finance
-(Pluggy), ficam só na máquina do usuário, e a experiência combina o melhor dos apps mais bem avaliados
+(Pluggy) ou por extrato, ficam criptografados só no computador do usuário, e a experiência combina o melhor dos apps mais bem avaliados
 — com um copiloto de IA que lê os mesmos números que a tela mostra.
 
 ## Benchmark — o que pegamos de cada referência
@@ -24,10 +24,14 @@ Um gestor financeiro pessoal **local-first** para o Brasil: os dados chegam sozi
   planejamento são sempre consolidados (e avisam isso). → ADR-0006
 - **Contas organizadas por instituição**: saldo líquido por banco, apelido por conta, sincronizar só um banco,
   ocultar conta dos relatórios, resumo "por conta" com entradas/saídas do mês.
-- **Sync incremental e idempotente** (botão, CLI, MCP) com janela de sobreposição para pendentes.
+- **Sync incremental e idempotente** (botão e MCP) com janela de sobreposição para pendentes.
+- **Extratos**: importa CSV e OFX dos bancos brasileiros numa conta manual, sem duplicar; exporta CSV.
+- **Seus dados, seu computador**: banco criptografado, backup criptografado agendado em pendrive, HD externo ou
+  pasta de rede, chave de recuperação e restauração com prévia. → ADR-0008
 - **Categorização em camadas**: regra do usuário > categoria da Pluggy mapeada > padrão; incertas vão para revisão.
 - **Categorizar com IA**: pedido em português → prévia das transações afetadas → confirmação → aplica e cria
-  regra para as próximas. O modelo vê só o texto e o catálogo de categorias. → ADR-0007
+  regra para as próximas. Usa o Claude Code instalado, com o login do usuário (ou uma chave de API). O modelo vê só
+  o texto e o catálogo de categorias. → ADR-0007
 - **Categorias**: renomear, recolorir, mudar de grupo (padrão: dentro do mesmo tipo) e criar categorias próprias.
 - **Transações**: busca, filtros (categoria, conta agrupada por banco, entradas/saídas), recategorização inline, ocultar dos relatórios, criar regra a partir da linha.
 - **Orçamentos**: limite mensal, rollover, status (no ritmo / atenção / estourado) com projeção de fim de mês
@@ -41,7 +45,7 @@ Um gestor financeiro pessoal **local-first** para o Brasil: os dados chegam sozi
 - **Copiloto (MCP)**: o Claude responde "quanto gastei com delivery?", faz revisão mensal, propõe regras
   em lote e monta orçamento — lendo os mesmos serviços da UI, com escrita sempre confirmada.
 
-## Semântica dos números (fonte única: `src/core/cashflow.ts`)
+## Semântica dos números (fonte única: `crates/core/src/cashflow.rs`)
 - **Despesa** = categorias de consumo; estornos abatem a própria categoria.
 - **Investido** = aportes (categoria Investimentos) — contam como poupança, não gasto.
 - **Transferências** entre contas próprias e **pagamento de fatura** não são receita nem despesa
@@ -49,9 +53,11 @@ Um gestor financeiro pessoal **local-first** para o Brasil: os dados chegam sozi
 - **Taxa de poupança** = (receitas − despesas) / receitas.
 
 ## Fora do escopo (por ora)
-Multiusuário, nuvem, webhooks (exigem URL pública), investimentos detalhados por ativo, iniciação de pagamentos.
+Multiusuário, webhooks, investimentos detalhados por ativo, iniciação de pagamentos, macOS e Linux, cobrança de
+assinatura e certificado de assinatura do Windows.
 
 ## Próximos passos
-Faturas de cartão (`/bills`) com previsão da próxima fatura · investimentos (`/investments`) no patrimônio ·
+**Backup gerenciado pago**, como serviço separado: recebe o mesmo arquivo já criptografado e nunca a chave ·
+faturas de cartão (`/bills`) com previsão da próxima fatura · investimentos (`/investments`) no patrimônio ·
 orçamento flexível (fixo vs. variável, estilo Monarch) · alertas locais (orçamento em risco) ·
-categorização assistida por LLM para a caixa de revisão.
+assistente também pelo Codex.

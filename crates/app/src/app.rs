@@ -75,7 +75,7 @@ pub fn default_profile() -> Result<PathBuf> {
         return Ok(PathBuf::from(custom));
     }
     match std::env::var_os("LOCALAPPDATA") {
-        Some(base) => Ok(PathBuf::from(base).join("Financas")),
+        Some(base) => Ok(PathBuf::from(base).join("FinancasDados")),
         None => invalid("Não encontrei a pasta de dados do Windows (LOCALAPPDATA)."),
     }
 }

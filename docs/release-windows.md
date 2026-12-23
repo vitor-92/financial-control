@@ -1,8 +1,11 @@
 # Release Windows
 
-Peça **“criar uma nova release”** para acionar a [skill de release](../.agents/skills/release-windows/SKILL.md). Ela compara a mudança desde a última versão e escolhe o incremento de acordo com a compatibilidade. Para acionar diretamente no GitHub, execute **Actions → Preparar release Windows → Run workflow** no branch padrão com `auto`. O modo automático usa as mensagens dos commits, e o campo de incremento também aceita `patch`, `minor` ou `major`.
+Peça **“criar uma nova release”** para acionar a [skill de release](../.claude/skills/release-windows/SKILL.md). Ela compara a mudança desde a última versão e escolhe o incremento de acordo com a compatibilidade. Para acionar diretamente no GitHub, execute **Actions → Preparar release Windows → Run workflow** no branch padrão com `auto`. O modo automático usa as mensagens dos commits, e o campo de incremento também aceita `patch`, `minor` ou `major`.
 
 A primeira release usa a versão inicial do Tauri. Depois, a versão é calculada usando a maior tag estável `app-vMAJOR.MINOR.PATCH`. `feat` sobe `minor`, `!` no cabeçalho ou `BREAKING CHANGE:` sobe `major`, e as demais mudanças sobem `patch`. O workflow aplica a versão ao build e prepara um rascunho com o instalador, a assinatura Tauri e `latest.json`. Ao publicar o rascunho como versão estável mais recente, o manifesto passa a ser servido em `https://github.com/vitor-92/financial-control/releases/latest/download/latest.json`. [Fluxo manual do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), [updater do Tauri](https://v2.tauri.app/plugin/updater/).
+
+O app instalado consulta esse endereço pelo menu **Atualização**, pergunta antes de instalar e guarda uma cópia dos
+dados antes. Um build local (`npm run desktop:build` sem chave) sai com a atualização desligada.
 
 ## Configuração inicial
 

@@ -1,13 +1,13 @@
 ---
 name: financial-review
-description: Revisão financeira mensal completa com base nos dados reais do usuário (via MCP orca-finance) - resultado do mês, categorias que fugiram do padrão, orçamentos, metas, assinaturas e 3 ações concretas. Use quando o usuário pedir revisão/fechamento/balanço do mês ou "como estão minhas finanças".
+description: Revisão financeira mensal completa com base nos dados reais do usuário (via MCP financas) - resultado do mês, categorias que fugiram do padrão, orçamentos, metas, assinaturas e 3 ações concretas. Use quando o usuário pedir revisão/fechamento/balanço do mês ou "como estão minhas finanças".
 argument-hint: "[YYYY-MM]"
 context: fork
 agent: financial-analyst
 ---
 Faça a revisão financeira do mês **$ARGUMENTS** (se vazio, use o último mês fechado).
 
-## Coleta (ferramentas orca-finance)
+## Coleta (ferramentas financas)
 1. `get_financial_overview` do mês e do mês anterior.
 2. `cashflow_history` (6 meses) para tendência da taxa de poupança.
 3. `spending_by_category` → as 3 maiores variações absolutas vs. mês anterior; para cada uma,

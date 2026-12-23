@@ -1,14 +1,15 @@
 /**
  * Drives the real window (WebView2 over the DevTools protocol) on a throwaway profile:
  *   npm run desktop:e2e [-- <folder for screenshots>]
- * Needs a build with the interface embedded: `npm run desktop:debug`.
+ * Needs a build with the interface embedded: `npm run desktop:debug`, or another executable in
+ * FINANCAS_EXE (the installed one, for instance).
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const exe = path.resolve("target/debug/financas.exe");
+const exe = path.resolve(process.env.FINANCAS_EXE || "target/debug/financas.exe");
 if (!existsSync(exe)) throw new Error("Rode antes: npm run desktop:debug");
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -175,7 +176,7 @@ try {
   await page.click("Todas as contas").catch(() => {});
 
   // Narrow window: no sideways scroll of the page.
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 380, height: 800, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: false });
   for (const [address] of SCREENS) {
     await page.run(`location.hash = ${JSON.stringify(address)}`);
     await sleep(250);
@@ -185,10 +186,21 @@ try {
   await page.shot("21-estreita");
   await page.send("Emulation.clearDeviceMetricsOverride");
 
-  // Dark theme.
-  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-  await page.run(`localStorage.clear(); location.hash = "/"`);
-  await page.shot("22-escuro");
+  // Both themes, whatever the one in Windows.
+  await page.run(`location.hash = "/"`);
+  for (const theme of ["light", "dark"]) {
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+    await page.shot(`22-${theme}`);
+  }
+
+  // Claude reads the same numbers through MCP, with the window open.
+  const talk = [
+    { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } },
+    { method: "notifications/initialized" },
+    { id: 2, method: "tools/call", params: { name: "get_budgets", arguments: {} } },
+  ];
+  const mcp = spawnSync(exe, ["--mcp"], { env, input: talk.map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join(""), encoding: "utf8", timeout: 15_000 });
+  if (!mcp.stdout?.includes("3.100,50")) problems.push(`o MCP não mostra o orçamento criado na janela: ${mcp.stderr || mcp.stdout}`);
 
   // Closed and opened again: the data is there, and nothing on disk is readable.
   await stop();

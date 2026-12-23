@@ -1,65 +1,19 @@
-# Finanças — everything runs in Docker.
+# Servidor de Open Finance do Finanças. Só repassa os pedidos à Pluggy: não tem banco nem volume.
 #
-#   docker compose up -d --build                  → app em http://localhost:3000
-#   docker compose run --rm cli db:seed           → dados de demonstração
-#   docker compose run --rm cli sync              → sincroniza a Pluggy pela CLI
-#   docker compose --profile dev up dev           → dev server com hot reload (porta 3001)
-#   docker compose run --rm -T mcp                → servidor MCP (stdio) — usado pelo .mcp.json
+#   docker compose up -d --build                             → http://127.0.0.1:8080/health
+#   docker compose run --rm gateway issue <usuario> <dias>   → código de acesso para um usuário
 #
-# All services share the `finance-data` volume, so the app, the CLI and the
-# MCP agent tools always see the same SQLite database (WAL-safe: one kernel).
-
-x-env: &env
-  env_file:
-    - path: .env
-      required: false
-  environment:
-    DATABASE_PATH: /app/data/finance.db
-    TZ: America/Sao_Paulo
+# Os dados da antiga versão web continuam no volume `finance-data` deste projeto.
+# Para levá-los ao app, veja docs/importar-da-versao-web.md.
 
 services:
-  app:
-    <<: *env
-    build: { context: ., target: runner }
-    image: orca-finance:latest
-    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
-    volumes: [finance-data:/app/data]
+  gateway:
+    build: .
+    image: financas-gateway:latest
+    env_file: [{ path: .env, required: false }]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
     restart: unless-stopped
     read_only: true
-    # Next writes its runtime cache under .next/cache; keep it ephemeral so the image FS stays read-only.
-    tmpfs: [/tmp, /app/.next/cache]
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-
-  cli:
-    <<: *env
-    build: { context: ., target: tools }
-    image: orca-finance-tools:latest
-    profiles: [tools]
-    volumes: [finance-data:/app/data]
-
-  mcp:
-    <<: *env
-    build: { context: ., target: tools }
-    image: orca-finance-tools:latest
-    profiles: [tools]
-    entrypoint: ["node", "--import", "tsx", "mcp/finance-server.ts"]
-    command: []
-    stdin_open: true
-    volumes: [finance-data:/app/data]
-
-  dev:
-    <<: *env
-    build: { context: ., target: dev }
-    profiles: [dev]
-    ports: ["127.0.0.1:${DEV_PORT:-3001}:3000"]
-    environment:
-      DATABASE_PATH: /app/data/finance.db
-      WATCHPACK_POLLING: "true"
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/.next
-      - finance-data:/app/data
-
-volumes:
-  finance-data:
+    mem_limit: 128m

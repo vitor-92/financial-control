@@ -1,13 +1,16 @@
 ---
 paths:
-  - "**/*.test.ts"
-  - "src/test/**"
+  - "crates/**/*.rs"
+  - "ui/**/*.test.ts"
+  - "ui/e2e/**"
 ---
 # Testes
 
-- Vitest. Banco real em memória via `testDb()` (migrado + categorias). Nada de mocks de Drizzle.
-- Pluggy sempre falso: `fakePluggy({ items, accounts, transactions })` + builders `pluggyTx()` etc.
-- Datas fixas nos testes (passe `today`); nunca dependa do relógio, exceto quando o teste é sobre "hoje".
-- Valores em centavos com separador `_` legível: `1_234_56` = R$ 1.234,56.
-- Teste comportamento observável (o que o usuário/UI vê), não detalhes internos.
-- Um teste que falha por expectativa errada: prove com o cálculo à mão antes de mudar o código.
+- Banco real em memória (`Db::in_memory()`: migrado + categorias). Sem mocks de banco.
+- Rede sempre falsa: servidor em `127.0.0.1` dentro do teste.
+- Datas fixas (passe `today`). Valores em centavos legíveis: `1_234_56` = R$ 1.234,56.
+- Teste o que o usuário vê, não detalhes internos.
+- Teste falhou por expectativa errada? Prove com a conta à mão antes de mudar o código.
+- `#[ignore]` só para o que gasta recurso externo (hoje: a chamada real ao Claude CLI). Diga como rodar.
+- O teste da janela (`ui/e2e/smoke.mjs`) usa perfil descartável e pega o que os outros não veem: erro ao trocar de
+  tela, confirmação que não espera, tela estreita. Mudou um fluxo principal, acrescente o passo.
