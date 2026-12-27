@@ -1,0 +1,30 @@
+[package]
+name = "finance-app"
+description = "Application services over the encrypted local database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+finance-core.workspace = true
+aes-gcm = "0.10"
+encoding_rs = "0.8"
+getrandom = "0.4"
+jiff = "0.2"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+ureq = { version = "3", features = ["json"] }
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

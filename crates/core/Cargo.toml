@@ -1,0 +1,16 @@
+[package]
+name = "finance-core"
+description = "Pure financial domain: no IO, no clock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fancy-regex = "0.16"
+jiff = "0.2"
+serde.workspace = true
+unicode-normalization = "0.1"
+
+[lints]
+workspace = true

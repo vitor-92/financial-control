@@ -1,37 +1,47 @@
 #!/usr/bin/env node
 /**
- * Quality gate: typecheck → lint → test → secret-scan → build [→ docker].
- * Stops at the first failing stage. Exit code 0 = ship it.
+ * Quality gate (`npm run check`). Independent checks run at the same time. Exit code 0 = ship it.
+ *   --scan     only the secret scan (fast, before every commit)
+ *   --window   also drives the real window (Windows)
+ *   --docker   also builds the gateway image
  */
-import { execSync, spawnSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { containsCardNumber } from "../../../hooks/lib.mjs";
 
 // git prints paths relative to the repo root; run everything from there.
 process.chdir(execSync("git rev-parse --show-toplevel", { encoding: "utf8" }).trim());
 
-const withDocker = process.argv.includes("--docker");
-const isWin = process.platform === "win32";
+const flag = (name) => process.argv.includes(name);
 
-function run(label, cmd, args) {
+/** Resolves to true/false; prints the tail of the output on failure. */
+function run(label, command) {
   const t = Date.now();
-  // Windows needs a shell to resolve npm.cmd; pass one command string (args are fixed literals here).
-  const opts = { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" };
-  const r = isWin ? spawnSync([cmd, ...args].join(" "), { ...opts, shell: true }) : spawnSync(cmd, args, opts);
-  const secs = ((Date.now() - t) / 1000).toFixed(1);
-  if (r.status !== 0) {
-    console.log(`✖ ${label} (${secs}s)\n`);
-    console.log(`${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-40).join("\n"));
-    process.exit(1);
-  }
-  console.log(`✔ ${label} (${secs}s)`);
+  return new Promise((resolve) => {
+    // Fixed literals only, so a shell (needed for npm.cmd on Windows) is safe here.
+    const child = spawn(command, { shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("close", (code) => {
+      const secs = ((Date.now() - t) / 1000).toFixed(1);
+      console.log(`${code === 0 ? "✔" : "✖"} ${label} (${secs}s)`);
+      if (code !== 0) console.log("\n" + output.trim().split("\n").slice(-40).join("\n"));
+      resolve(code === 0);
+    });
+  });
+}
+
+async function stage(...checks) {
+  const results = await Promise.all(checks.map(([label, command]) => run(label, command)));
+  if (results.includes(false)) process.exit(1);
 }
 
 // Files that contain detector patterns on purpose (the detectors themselves and their contract tests).
 const SCAN_ALLOW = new Set([
   ".claude/skills/quality-gate/scripts/gate.mjs",
   ".claude/hooks/prompt-pii-guard.mjs",
-  "src/test/hooks.test.ts",
+  ".claude/hooks/hooks.test.mjs",
 ]);
 
 function git(args) {
@@ -55,8 +65,8 @@ function secretScan() {
     else if (l.startsWith("+") && !l.startsWith("+++") && !SCAN_ALLOW.has(current)) added.push(`${current}: ${l.slice(1)}`);
   }
   for (const f of untracked) {
-    // Generated artifacts (lockfile, drizzle snapshots full of UUIDs) and binaries hold no user data.
-    if (SCAN_ALLOW.has(f) || /package-lock\.json$|^drizzle\/meta\/|\.(png|jpe?g|ico|woff2?)$/.test(f)) continue;
+    // Lockfiles and binaries hold no user data.
+    if (SCAN_ALLOW.has(f) || /package-lock\.json$|Cargo\.lock$|\.(png|jpe?g|ico|woff2?)$/.test(f)) continue;
     let text = "";
     try {
       text = readFileSync(f, "utf8");
@@ -86,10 +96,16 @@ function secretScan() {
   console.log("✔ secret-scan");
 }
 
-run("typecheck", "npm", ["run", "--silent", "typecheck"]);
-run("lint", "npm", ["run", "--silent", "lint"]);
-run("test", "npm", ["run", "--silent", "test"]);
 secretScan();
-run("build", "npm", ["run", "--silent", "build"]);
-if (withDocker) run("docker build", "docker", ["compose", "build", "app"]);
-console.log(`\n✅ Gate verde${withDocker ? " (incl. Docker)" : ""} — pronto para revisão/commit.`);
+if (flag("--scan")) process.exit(0);
+// The interface comes first: the desktop crate embeds it.
+await stage(["interface (tipos + build)", "npm run --silent ui:build"], ["lint", "npm run --silent lint"], ["testes de interface e hooks", "npm run --silent test"], ["rustfmt", "cargo fmt --all --check"]);
+// Clippy has its own build folder, so it does not wait for the lock held by the tests.
+const tests = ["testes Rust", "cargo test --quiet --workspace"];
+const window = ["janela de verdade", "npm run --silent desktop:debug && npm run --silent desktop:e2e"];
+await Promise.all([
+  stage(["clippy", "cargo clippy --quiet --workspace --all-targets --target-dir target/clippy -- -D warnings"]),
+  stage(tests).then(() => flag("--window") && stage(window)),
+]);
+if (flag("--docker")) await stage(["imagem do servidor", "docker compose build"]);
+console.log("\n✅ Gate verde: pronto para revisão/commit.");

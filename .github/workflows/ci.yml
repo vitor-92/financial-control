@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cofre, banco e janela dependem do Windows, então os testes principais rodam nele.
+  app:
+    name: Testes (Windows)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: "26", cache: npm }
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: npm ci
+      - run: npm run check
+
+  janela:
+    name: Janela de verdade (Windows)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: "26", cache: npm }
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: npm ci
+      - run: npm run desktop:debug
+      - run: npm run desktop:e2e -- telas
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: always()
+        with: { name: telas, path: telas, if-no-files-found: ignore }
+
+  gateway:
+    name: Servidor (Docker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - run: docker compose build
+      - name: Sobe com credenciais fictícias e responde
+        env:
+          GATEWAY_SECRET: segredo-ficticio-usado-so-nesta-verificacao
+        run: |
+          docker run -d --name gateway --read-only --cap-drop ALL -p 8080:8080 \
+            -e PLUGGY_CLIENT_ID=teste -e PLUGGY_CLIENT_SECRET=teste -e GATEWAY_SECRET financas-gateway:latest
+          trap 'docker logs gateway' ERR
+          # O Docker aceita a conexão antes de o servidor subir e a derruba: por isso repetir em qualquer erro.
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
+          docker exec gateway /finance-gateway health
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/connectors)" = 403

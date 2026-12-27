@@ -1,24 +1,23 @@
 ---
 name: new-feature
-description: Playbook de fatia vertical para adicionar uma funcionalidade ao Finanças (schema → core → serviço → MCP → action → UI → testes → docs), na ordem que mantém tudo compilando e testado. Use ao implementar qualquer feature que atravesse camadas.
+description: Playbook de fatia vertical para adicionar uma funcionalidade ao Finanças (banco → core → serviço → contrato → MCP → tela → testes → docs), na ordem que mantém tudo compilando e testado. Use ao implementar qualquer feature que atravesse camadas.
 ---
 # Nova funcionalidade — fatia vertical
 
-Siga a ordem; cada etapa termina compilando (`npm run typecheck`) e com testes verdes.
+Siga a ordem; cada etapa termina compilando e com testes verdes.
 
-1. **Schema** (se precisar persistir) — `src/db/schema.ts`, depois skill `db-migration`.
-2. **Domínio** — função pura em `src/core/<area>.ts` + `<area>.test.ts`. Recebe dados prontos e `today`;
-   devolve um objeto de resultado tipado. Sem IO.
-3. **Serviço** — `src/server/<area>.ts`: consulta o banco, chama o core, devolve "view models".
-   Primeiro parâmetro `db: DB`. Validação de entrada com zod (`<x>InputSchema`). Teste com `testDb()`.
-4. **MCP** (se o agente deve enxergar/agir) — tool em `mcp/server.ts` chamando o MESMO serviço.
-   Leitura: `annotations: READ`. Escrita: `WRITE` + descrição pedindo confirmação + entrada de dinheiro
-   em reais convertida com `toCents`. Adicione a tool ao `ask`/`allow` em `.claude/settings.json` e
-   ao `tools:` do agente `financial-analyst` se for leitura. Teste em `mcp/server.test.ts`.
-5. **Action** — `src/app/actions.ts`: parse do FormData → serviço → `run()` (revalida).
-6. **UI** — Server Component em `src/app/<rota>/page.tsx` lendo o serviço; interatividade em
-   `src/components/app/*` com `useAction()`. Siga `.claude/rules/ui.md`. Nova rota → item no `Sidebar`.
-7. **Docs** — atualize `docs/product.md` (o que o usuário ganha) e, se houver decisão, um ADR.
-8. **Gate** — skill `quality-gate`.
+1. **Banco** (se precisar guardar): skill `db-migration`.
+2. **Domínio**: função pura em `crates/core/src/<area>.rs`, com testes no mesmo arquivo. Recebe dados prontos e
+   `today`; devolve uma struct. Sem IO.
+3. **Serviço**: `crates/app/src/<area>.rs`. Consulta o banco, chama o core. Recebe `&Connection` ou `&Transaction`.
+   Teste com `Db::in_memory()`.
+4. **Contrato**: tela ou ação em `crates/app/src/api.rs`, com teste em `call(…)`. Só valida, chama e formata.
+5. **MCP** (se o Claude deve ver ou agir): tool em `crates/mcp/src/tools.rs` chamando o MESMO serviço. Escrita leva
+   anotação e pede confirmação na descrição. Inclua em `allow` ou `ask` de `.claude/settings.json` e, se for leitura,
+   nas `tools:` do agente `financial-analyst`.
+6. **Tela**: tipos em `ui/src/lib/types.ts`, página em `ui/src/pages/`, item em `ROUTES` (`app.tsx`). Siga
+   `.claude/rules/ui.md`. Fluxo principal novo → passo em `ui/e2e/smoke.mjs`.
+7. **Docs**: `docs/product.md` (o que o usuário ganha) e, se houver decisão, um ADR.
+8. **Gate**: skill `quality-gate`.
 
-Checklist detalhado de revisão: [checklist.md](checklist.md).
+Checklist de revisão: [checklist.md](checklist.md).

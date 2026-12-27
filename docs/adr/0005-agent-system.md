@@ -1,6 +1,6 @@
 # ADR-0005 — Sistema de agentes em camadas
 
-- Status: aceito
+- Status: aceito · execução atualizada pelo ADR-0009: mesmas camadas; `.claude/` é a única fonte e o `AGENTS.md` aponta para ela
 - Data: 2026-12-17
 
 ## Contexto

@@ -1,6 +1,6 @@
 # ADR-0007 — Assistente de categorização em linguagem natural
 
-**Status:** aceito · 2026-12-18
+**Status:** aceito · 2026-12-18 · desde o ADR-0009 a chamada usa o Claude Code instalado (login do próprio usuário) ou, como alternativa, uma chave de API; o que é enviado não mudou. Os arquivos citados abaixo são da versão web; hoje é `crates/app/src/assistant.rs`
 
 ## Contexto
 Recategorizar em lote ("todas as saídas de R$ 2.600 são financiamento") exigia criar regra à mão,

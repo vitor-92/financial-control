@@ -1,12 +1,12 @@
 # Checklist de fatia vertical
 
-- [ ] Dinheiro em centavos ponta a ponta; conversão só na borda (form/MCP)
-- [ ] `core` sem IO e com testes de borda (zero, negativo, virada de mês/ano)
-- [ ] Serviço recebe `db` por parâmetro; teste de integração com `testDb()`
-- [ ] UI e MCP usam o mesmo serviço (nenhum cálculo duplicado)
-- [ ] Tool MCP anotada; escrita exige confirmação (`ask` no settings)
-- [ ] Textos de UI em pt-BR; estados vazios com próximo passo
-- [ ] Status com cor + ícone + rótulo; gráfico com tabela equivalente
-- [ ] Migração gerada e revisada (se schema mudou), compatível com dados existentes
-- [ ] `npm run check` verde; `npm run build` se mexeu em rotas/config
+- [ ] Dinheiro em centavos ponta a ponta; conversão só na entrada (`core/money.rs`)
+- [ ] `core` sem IO nem relógio, com testes de borda (zero, negativo, virada de mês/ano)
+- [ ] Janela e MCP usam o mesmo serviço (nenhum cálculo duplicado)
+- [ ] Tool MCP anotada; escrita em `ask` no settings
+- [ ] Tela em pt-BR; estado vazio com próximo passo; o que apaga ou substitui usa `ask()`
+- [ ] Status com cor + ícone + rótulo; gráfico com tabela equivalente; cabe em 360 px
+- [ ] Migração testada sobre dados existentes; tabela nova em `TABLES`
+- [ ] Nada novo sai da máquina; se sair, a tela diz o quê e para onde, e há ADR
+- [ ] `npm run check -- --window` verde
 - [ ] `docs/product.md` atualizado
