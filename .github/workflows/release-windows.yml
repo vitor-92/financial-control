@@ -42,7 +42,7 @@ jobs:
           $version = node scripts/release/version.mjs $env:INCREMENTO --apply
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao calcular versão.' }
           "version=$version" >> $env:GITHUB_OUTPUT
-      - run: rustup update stable --no-self-update
+      - run: rustup toolchain install --no-self-update
       - run: npm ci
       - run: npm run check
       - name: Empacotar

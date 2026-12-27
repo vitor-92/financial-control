@@ -22,7 +22,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: { node-version: "26", cache: npm }
-      - run: rustup update stable --no-self-update
+      - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: npm ci
       - run: npm run check
@@ -36,7 +36,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: { node-version: "26", cache: npm }
-      - run: rustup update stable --no-self-update
+      - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: npm ci
       - run: npm run desktop:debug
@@ -59,6 +59,8 @@ jobs:
         run: |
           docker run -d --name gateway --read-only --cap-drop ALL -p 8080:8080 \
             -e PLUGGY_CLIENT_ID=teste -e PLUGGY_CLIENT_SECRET=teste -e GATEWAY_SECRET financas-gateway:latest
-          curl --fail --silent --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          trap 'docker logs gateway' ERR
+          # O Docker aceita a conexão antes de o servidor subir e a derruba: por isso repetir em qualquer erro.
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
           docker exec gateway /finance-gateway health
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/connectors)" = 403

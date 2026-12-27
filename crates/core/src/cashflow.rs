@@ -81,7 +81,7 @@ pub fn summarize<'a>(txs: impl IntoIterator<Item = &'a ReportTx>) -> Summary {
         }
     }
     s.net_cents = s.income_cents - s.expense_cents;
-    s.savings_rate = (s.income_cents > 0).then(|| s.net_cents as f64 / s.income_cents as f64);
+    s.savings_rate = (s.income_cents > 0).then_some(s.net_cents as f64 / s.income_cents as f64);
     s
 }
 
